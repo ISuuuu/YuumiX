@@ -339,33 +339,6 @@ internal static class PlayerColumnVisuals
         return string.IsNullOrEmpty(division) || division is "NA" ? shortTier : $"{shortTier}{division}";
     }
 
-    internal static string ShortPosition(MatchPosition? pos)
-    {
-        var isEn = Composition.AppHost.Services?.I18n.CurrentLanguage == YuumiX.Core.Localization.SupportedLanguages.EnUs;
-        if (isEn)
-        {
-            return pos switch
-            {
-                MatchPosition.Top => "Top",
-                MatchPosition.Jungle => "Jgl",
-                MatchPosition.Middle => "Mid",
-                MatchPosition.Bottom => "Bot",
-                MatchPosition.Utility => "Sup",
-                _ => string.Empty,
-            };
-        }
-
-        return pos switch
-        {
-            MatchPosition.Top => "上",
-            MatchPosition.Jungle => "野",
-            MatchPosition.Middle => "中",
-            MatchPosition.Bottom => "下",
-            MatchPosition.Utility => "辅",
-            _ => string.Empty,
-        };
-    }
-
     internal static string BuildRankDetailedTooltip(GameInfoPlayer? d, ChampionMasteryDetail? mastery)
     {
         var lines = new List<string>();
@@ -450,7 +423,8 @@ internal static class PlayerColumnVisuals
     }
 
     /// <summary>
-    /// 全部战绩列头常玩位置行：主选位置图标 + 简称与占比，次选位置图标 + 简称与占比（对齐旧版）。
+    /// 全部战绩列头常玩位置行：主选位置图标 + 占比，次选位置图标 + 占比。
+    /// 图标已能区分分路，不再显示位置文字，避免窄列挤压。
     /// </summary>
     internal static Element BuildPositionsRow(GameInfoPlayer? d)
     {
@@ -462,7 +436,7 @@ internal static class PlayerColumnVisuals
         var items = new List<Element>
         {
             BuildPositionIcon(primary, 10).Margin(0, 0, 4, 0),
-            Caption($"{ShortPosition(primary)} {d.Positions.PrimaryPercentage}%")
+            Caption($"{d.Positions.PrimaryPercentage}%")
                 .Foreground(Theme.SecondaryText)
                 .VAlign(VerticalAlignment.Center),
         };
@@ -471,7 +445,7 @@ internal static class PlayerColumnVisuals
         {
             items.Add(Caption(" / ").Foreground(Theme.DisabledText).VAlign(VerticalAlignment.Center));
             items.Add(BuildPositionIcon(secondary, 10).Margin(0, 0, 4, 0));
-            items.Add(Caption($"{ShortPosition(secondary)} {d.Positions.SecondaryPercentage}%")
+            items.Add(Caption($"{d.Positions.SecondaryPercentage}%")
                 .Foreground(Theme.SecondaryText)
                 .VAlign(VerticalAlignment.Center));
         }
