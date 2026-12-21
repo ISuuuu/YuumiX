@@ -36,8 +36,15 @@ public sealed class SavedPlayersPage : Component
     private const int PageSize = 50;
     private const int GamesPageSize = 20;
 
-    // 滚动到底自动加载的提前量：距列表底部不足此距离即预取下一页（约 2~3 张卡片高度）
-    private const double NearBottomThresholdPx = 160;
+    // 滚动到底自动加载的提前量：距列表底部不足此距离即预取下一页（约 5~6 张卡片高度）
+    private const double NearBottomThresholdPx = 400;
+
+    // 复用同一 StackLayout 实例：避免每次 Render() 新建 Layout 触发 ItemsRepeater 重建项容器。
+    private readonly Microsoft.UI.Xaml.Controls.StackLayout _rowLayout = new()
+    {
+        Orientation = Microsoft.UI.Xaml.Controls.Orientation.Vertical,
+        Spacing = 8,
+    };
 
     private static readonly IReadOnlyList<SavedPlayerRecord> EmptyPlayers = [];
     private static readonly IReadOnlyList<EncounteredGameRecord> EmptyGames = [];
@@ -278,13 +285,12 @@ public sealed class SavedPlayersPage : Component
             || (selfPuuid is not null && players.Count == 0 && playersResource.LoadState is LoadState.Loading);
         bool loadingMore = rawPlayers.Count > 0 && playersResource.LoadState is LoadState.Loading;
 
-        // 滚动到底自动加载（替代原「加载更多玩家」按钮）：玩家列表滚停稳（!IsIntermediate）且
-        // 距底部不足阈值时拉下一页。FetchNext 自带 no-op（非 Idle 或无更多页直接返回），一次停稳
-        // 至多触发一页，无需额外防抖；失败态改走 Retry，否则 FetchNext 在 Error 态 no-op，列表会卡住。
+        // 滚动到底自动加载（替代原「加载更多玩家」按钮）：距底部不足阈值即触发下一页。
+        // FetchNext 自带 no-op（非 Idle 或无更多页直接返回），持续向下滚动时允许 IsIntermediate 预取；
+        // 失败态仅在停稳后走 Retry，防止惯性滚动期间连续重试错误请求。
         var playersScrollerRef = UseRef<Microsoft.UI.Xaml.Controls.ScrollViewer?>(null);
         void OnPlayersListScrolled(Microsoft.UI.Xaml.Controls.ScrollViewerViewChangedEventArgs args)
         {
-            if (args.IsIntermediate) return;
             var scroller = playersScrollerRef.Current;
             if (scroller is null
                 || scroller.ExtentHeight <= 0
@@ -295,7 +301,10 @@ public sealed class SavedPlayersPage : Component
 
             if (playersResource.LoadState is LoadState.Error)
             {
-                playersResource.Retry();
+                if (!args.IsIntermediate)
+                {
+                    playersResource.Retry();
+                }
             }
             else
             {
@@ -492,7 +501,8 @@ public sealed class SavedPlayersPage : Component
                         SetPendingDelete,
                         ToggleExpand,
                         HandleSaveTag,
-                        palette),
+                        palette,
+                        _rowLayout),
                     SavedPlayersMotion.BuildListTrigger(
                         selfPuuid,
                         filter,

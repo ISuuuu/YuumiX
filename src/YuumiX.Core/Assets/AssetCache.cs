@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -31,8 +32,12 @@ public sealed class AssetCache
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", string.Empty,
     ];
 
+    private readonly record struct CachedPathEntry(string FullPath, DateTime WrittenUtc);
+
     private readonly TimeProvider _clock;
     private readonly ILogger<AssetCache>? _logger;
+    // 内存路径索引：避免 UI 线程在列表渲染期间对同一路径反复执行最多 7 次 File.Exists + mtime syscall。
+    private readonly ConcurrentDictionary<string, CachedPathEntry> _pathCache = new(StringComparer.Ordinal);
 
     /// <param name="directory">缓存目录，形如 <c>&lt;数据目录&gt;/cache/assets</c>。不存在时按需创建。</param>
     /// <param name="clock">时钟（测试注入过期时间用）。</param>
@@ -49,6 +54,9 @@ public sealed class AssetCache
     /// <summary>缓存根目录。</summary>
     public string Directory { get; }
 
+    /// <summary>清空内存路径索引（外部直接清理缓存目录后调用，例如版本升级哨兵）。</summary>
+    public void InvalidateMemoryIndex() => _pathCache.Clear();
+
     /// <summary>
     /// 查缓存。命中返回绝对路径；未命中、已过期或不可读返回 <c>null</c>。
     /// 过期文件在查询过程中直接被删除——读取路径本来就是唯一会遍历到它们的时机。
@@ -56,6 +64,19 @@ public sealed class AssetCache
     public string? TryGetPath(string assetPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(assetPath);
+
+        if (_pathCache.TryGetValue(assetPath, out var cached))
+        {
+            var age = _clock.GetUtcNow().UtcDateTime - cached.WrittenUtc;
+            if (age <= Ttl)
+            {
+                return cached.FullPath;
+            }
+
+            _pathCache.TryRemove(assetPath, out _);
+            _logger?.LogDebug("资源缓存过期，已删除: {Path}", cached.FullPath);
+            TryDelete(cached.FullPath);
+        }
 
         var hash = Hash(assetPath);
 
@@ -80,6 +101,7 @@ public sealed class AssetCache
                     continue;
                 }
 
+                _pathCache[assetPath] = new CachedPathEntry(candidate, written);
                 return candidate;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -109,6 +131,7 @@ public sealed class AssetCache
             }
 
             File.Move(temporary, target, overwrite: true);
+            _pathCache[assetPath] = new CachedPathEntry(target, _clock.GetUtcNow().UtcDateTime);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -123,6 +146,7 @@ public sealed class AssetCache
     /// </summary>
     public int Clear()
     {
+        _pathCache.Clear();
         if (!System.IO.Directory.Exists(Directory))
         {
             return 0;

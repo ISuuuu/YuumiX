@@ -14,6 +14,8 @@ namespace YuumiX.App.Pages.SavedPlayers;
 /// </summary>
 internal static class SavedPlayersVisuals
 {
+    private static readonly IReadOnlyList<EncounteredGameRecord> EmptyGames = [];
+
     /// <summary>顶部标题、胶囊 Badge 与刷新/导入/导出按钮组</summary>
     internal static Element RenderHeader(
         long totalCount,
@@ -169,7 +171,8 @@ internal static class SavedPlayersVisuals
         Action<SavedPlayerRecord> onRequestDelete,
         Action<SavedPlayerRecord> onToggleExpand,
         Action<SavedPlayerRecord> onSaveTag,
-        YuumiPalette palette)
+        YuumiPalette palette,
+        Microsoft.UI.Xaml.Controls.StackLayout? rowLayout = null)
     {
         if (loading && players.Count == 0)
         {
@@ -211,22 +214,34 @@ internal static class SavedPlayersVisuals
             .Padding(new Thickness(24, 0, 24, 48));
         }
 
-        var cards = players.Select(p => SavedPlayerCard.Render(
-            p,
-            expandedPuuid == p.Puuid,
-            encounteredGames,
-            encounteredTotal,
-            gamesLoading,
-            () => onLoadMoreGames(p),
-            editingPuuid == p.Puuid,
-            editingTag,
-            setEditingTag,
-            setEditingPuuid,
-            () => onRequestDelete(p),
-            () => onToggleExpand(p),
-            () => onSaveTag(p),
-            palette
-        ).WithKey(p.Puuid)).ToList();
+        var repeaterElement = ItemsRepeater(
+            players,
+            p => p.Puuid,
+            (p, _) =>
+            {
+                bool isExpanded = expandedPuuid == p.Puuid;
+                bool isEditing = editingPuuid == p.Puuid;
+                return SavedPlayerCard.Render(
+                    p,
+                    isExpanded,
+                    isExpanded ? encounteredGames : EmptyGames,
+                    isExpanded ? encounteredTotal : 0,
+                    isExpanded && gamesLoading,
+                    () => onLoadMoreGames(p),
+                    isEditing,
+                    isEditing ? editingTag : string.Empty,
+                    setEditingTag,
+                    setEditingPuuid,
+                    () => onRequestDelete(p),
+                    () => onToggleExpand(p),
+                    () => onSaveTag(p),
+                    palette
+                ).WithKey(p.Puuid);
+            });
+        if (rowLayout is not null)
+        {
+            repeaterElement = repeaterElement with { Layout = rowLayout };
+        }
 
         // 列表底部状态：翻页由页面在滚动到底时自动触发，这里只做提示
         Element? footerSentinel = null;
@@ -248,17 +263,21 @@ internal static class SavedPlayersVisuals
                 .Margin(0, 8, 0, 16);
         }
 
-        if (footerSentinel is not null)
+        // 固定使用 Grid 作为 ScrollViewer 的唯一直接子元素，避免 footerSentinel 显隐切换根类型导致 ItemsRepeater 重建
+        var listBody = (Grid(
+            [GridSize.Star()],
+            [GridSize.Auto, GridSize.Auto],
+            [
+                repeaterElement.Grid(row: 0),
+                footerSentinel?.Grid(row: 1),
+            ]) with
         {
-            cards.Add(footerSentinel);
-        }
+            RowSpacing = 8,
+        })
+        .HAlign(HorizontalAlignment.Stretch)
+        .Padding(new Thickness(24, 0, 24, 48));
 
-        return (ScrollViewer(
-            VStack(cards.ToArray())
-                .Spacing(8)
-                .HAlign(HorizontalAlignment.Stretch)
-                .Padding(new Thickness(24, 0, 24, 48))
-        ) with
+        return (ScrollViewer(listBody) with
         {
             HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
         })

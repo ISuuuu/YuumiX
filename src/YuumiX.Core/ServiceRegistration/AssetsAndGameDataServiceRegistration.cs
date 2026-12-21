@@ -21,7 +21,8 @@ public static class AssetsAndGameDataServiceRegistration
             provider.GetRequiredService<ILogger<AssetCache>>()));
         services.AddSingleton(provider => new AssetCacheStamp(
             AssetCacheDirectory(provider.GetRequiredService<RuntimePaths>()),
-            provider.GetRequiredService<ILogger<AssetCacheStamp>>()));
+            provider.GetRequiredService<ILogger<AssetCacheStamp>>(),
+            onCleared: provider.GetRequiredService<AssetCache>().InvalidateMemoryIndex));
 
         // 游戏资源映射表：通过 ILcuTransportAccessor 按需取当前传输层，跨重连复用映射表
         services.AddSingleton(provider =>

@@ -19,16 +19,19 @@ public sealed class AssetCacheStamp
 
     private readonly string _directory;
     private readonly ILogger<AssetCacheStamp>? _logger;
+    private readonly Action? _onCleared;
     private readonly object _gate = new();
 
     /// <param name="cacheDirectory">缓存目录，与 <see cref="AssetCache"/> 同一个目录。</param>
     /// <param name="logger">可选日志。</param>
-    public AssetCacheStamp(string cacheDirectory, ILogger<AssetCacheStamp>? logger = null)
+    /// <param name="onCleared">清空磁盘缓存后的同步回调（例如清理内存路径索引）。</param>
+    public AssetCacheStamp(string cacheDirectory, ILogger<AssetCacheStamp>? logger = null, Action? onCleared = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheDirectory);
 
         _directory = cacheDirectory;
         _logger = logger;
+        _onCleared = onCleared;
     }
 
     /// <summary>
@@ -56,6 +59,7 @@ public sealed class AssetCacheStamp
                 }
 
                 var removed = ClearExceptStamp();
+                _onCleared?.Invoke();
                 Directory.CreateDirectory(_directory);
                 File.WriteAllText(stampPath, buildVersion);
 

@@ -96,6 +96,10 @@ public sealed class SavedPlayersStore : IDisposable
                 );
                 CREATE INDEX IF NOT EXISTS idx_encountered_puuid
                     ON encountered_games (puuid, self_puuid, queue_type);
+                CREATE INDEX IF NOT EXISTS idx_saved_players_self_order
+                    ON saved_players (self_puuid, last_met_at DESC, update_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_encountered_puuid_updated
+                    ON encountered_games (puuid, self_puuid, update_at DESC);
                 -- 同一局同一玩家只允许一条相遇记录。历史库里已存在重复行（断线重连会让
                 -- 同一 gameId 被缓存两次，见 AutoEncounterRecorderAgent），必须先去重再建
                 -- 唯一索引，否则 CREATE UNIQUE INDEX 会因现存重复行直接失败。
@@ -187,7 +191,7 @@ public sealed class SavedPlayersStore : IDisposable
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 200);
 
-        var whereParts = new List<string> { "1=1" };
+        var whereParts = new List<string>();
         var hasSelfPuuid = !string.IsNullOrWhiteSpace(selfPuuid);
         if (hasSelfPuuid)
         {
@@ -210,7 +214,7 @@ public sealed class SavedPlayersStore : IDisposable
             whereParts.Add("(saved_players.summoner_name LIKE @kw OR saved_players.tag_line LIKE @kw OR saved_players.tag LIKE @kw OR (saved_players.summoner_name || '#' || COALESCE(saved_players.tag_line, '')) LIKE @kw)");
         }
 
-        var whereClause = string.Join(" AND ", whereParts);
+        var whereSql = whereParts.Count > 0 ? $"WHERE {string.Join(" AND ", whereParts)}" : string.Empty;
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -219,7 +223,7 @@ public sealed class SavedPlayersStore : IDisposable
         long totalCount = 0;
         await using (var countCmd = conn.CreateCommand())
         {
-            countCmd.CommandText = $"SELECT COUNT(*) FROM saved_players WHERE {whereClause}";
+            countCmd.CommandText = $"SELECT COUNT(*) FROM saved_players {whereSql}";
             if (hasSelfPuuid) countCmd.Parameters.AddWithValue("@selfPuuid", selfPuuid!);
             if (hasSearch) countCmd.Parameters.AddWithValue("@kw", $"%{searchKw}%");
             var result = await countCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
@@ -242,7 +246,7 @@ public sealed class SavedPlayersStore : IDisposable
                        (SELECT eg.queue_type FROM encountered_games eg WHERE eg.puuid = saved_players.puuid AND eg.self_puuid = saved_players.self_puuid ORDER BY eg.update_at DESC LIMIT 1) AS last_queue_type,
                        (SELECT COUNT(*) FROM encountered_games eg WHERE eg.puuid = saved_players.puuid AND eg.self_puuid = saved_players.self_puuid) AS encounter_cnt
                 FROM saved_players
-                WHERE {whereClause}
+                {whereSql}
                 ORDER BY saved_players.last_met_at DESC, saved_players.update_at DESC
                 LIMIT @limit OFFSET @offset";
 

@@ -169,6 +169,57 @@ public sealed class AssetCacheTests
         Assert.Throws<ArgumentException>(() => new AssetCache(string.Empty));
     }
 
+    [Fact]
+    public void TryGetPath_UsesMemoryIndexUntilInvalidated()
+    {
+        using var directory = new TempDirectory();
+        var cache = new AssetCache(directory.Path);
+
+        cache.Store(AssetPath, "payload"u8, "image/png");
+        var path = cache.TryGetPath(AssetPath);
+        Assert.NotNull(path);
+
+        // 删盘后内存索引仍命中，证明未重复访问磁盘
+        File.Delete(path!);
+        Assert.Equal(path, cache.TryGetPath(AssetPath));
+
+        // 失效内存索引后重新探测磁盘，应返回 null
+        cache.InvalidateMemoryIndex();
+        Assert.Null(cache.TryGetPath(AssetPath));
+    }
+
+    [Fact]
+    public void TryGetPath_ExpiredMemoryIndexEntryIsEvictedAndDeleted()
+    {
+        using var directory = new TempDirectory();
+        var clock = new FakeClock(DateTimeOffset.UtcNow);
+        var cache = new AssetCache(directory.Path, clock);
+
+        cache.Store(AssetPath, "old"u8, "image/png");
+        var path = cache.TryGetPath(AssetPath);
+        Assert.NotNull(path);
+
+        clock.Advance(AssetCache.Ttl + TimeSpan.FromMinutes(1));
+
+        Assert.Null(cache.TryGetPath(AssetPath));
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void AssetCacheStamp_Apply_InvokesOnClearedCallback()
+    {
+        using var directory = new TempDirectory();
+        var clearedCount = 0;
+        var stamp = new AssetCacheStamp(directory.Path, onCleared: () => clearedCount++);
+
+        Assert.True(stamp.Apply("16.1.1"));
+        Assert.Equal(1, clearedCount);
+        Assert.False(stamp.Apply("16.1.1"));
+        Assert.Equal(1, clearedCount);
+        Assert.True(stamp.Apply("16.2.0"));
+        Assert.Equal(2, clearedCount);
+    }
+
     private sealed class FakeClock(DateTimeOffset now) : TimeProvider
     {
         private DateTimeOffset _now = now;

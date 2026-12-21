@@ -287,6 +287,122 @@ public sealed class SavedPlayersStoreTests : IDisposable
         Assert.Equal(SavedPlayersChangeKind.PlayerDeleted, events[2].Kind);
     }
 
+    [Fact]
+    public async Task QueryPlayers_UsesCompositeIndexesWithoutTempBTree()
+    {
+        // 先触发 EnsureInitialized
+        await _store.QueryPlayersAsync("self-plan");
+
+        await using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_tempDbPath}");
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            EXPLAIN QUERY PLAN
+            SELECT saved_players.puuid, saved_players.self_puuid, saved_players.region, saved_players.rso_platform_id,
+                   saved_players.tag, saved_players.summoner_name, saved_players.profile_icon_id,
+                   saved_players.tag_line, saved_players.champion_id, saved_players.update_at, saved_players.last_met_at,
+                   (SELECT eg.queue_type FROM encountered_games eg WHERE eg.puuid = saved_players.puuid AND eg.self_puuid = saved_players.self_puuid ORDER BY eg.update_at DESC LIMIT 1) AS last_queue_type,
+                   (SELECT COUNT(*) FROM encountered_games eg WHERE eg.puuid = saved_players.puuid AND eg.self_puuid = saved_players.self_puuid) AS encounter_cnt
+            FROM saved_players
+            WHERE saved_players.self_puuid = @selfPuuid
+            ORDER BY saved_players.last_met_at DESC, saved_players.update_at DESC
+            LIMIT 50 OFFSET 0";
+        cmd.Parameters.AddWithValue("@selfPuuid", "self-plan");
+
+        var details = new List<string>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            details.Add(reader.GetString(3));
+        }
+
+        var plan = string.Join(" | ", details);
+        Assert.Contains("idx_saved_players_self_order", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("USE TEMP B-TREE FOR ORDER BY", plan, StringComparison.Ordinal);
+        Assert.Contains("idx_encountered_puuid_updated", plan, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task QueryPlayers_PaginationFiltersAndSearch_WithManyPlayers()
+    {
+        await _store.QueryPlayersAsync("self-many");
+
+        await using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_tempDbPath}"))
+        {
+            await conn.OpenAsync();
+            await using var tx = conn.BeginTransaction();
+            for (int i = 0; i < 120; i++)
+            {
+                var puuid = $"p-{i:000}";
+                var name = $"玩家{i:000}";
+                var tagLine = i % 10 == 0 ? "SPECIAL" : "CN1";
+                string? tag = i % 4 == 0 ? "大腿" : (i % 5 == 0 ? "绝活" : null);
+                long ts = 1_700_000_000_000L + i * 1_000L;
+
+                await using (var cmd = conn.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    cmd.CommandText = @"
+                        INSERT INTO saved_players (puuid, self_puuid, region, rso_platform_id, tag, summoner_name, profile_icon_id, tag_line, champion_id, update_at, last_met_at)
+                        VALUES (@puuid, 'self-many', '', '', @tag, @name, 1, @tagLine, 1, @ts, @ts)";
+                    cmd.Parameters.AddWithValue("@puuid", puuid);
+                    cmd.Parameters.AddWithValue("@tag", (object?)tag ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@name", name);
+                    cmd.Parameters.AddWithValue("@tagLine", tagLine);
+                    cmd.Parameters.AddWithValue("@ts", ts);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                await using (var g1 = conn.CreateCommand())
+                {
+                    g1.Transaction = tx;
+                    g1.CommandText = @"
+                        INSERT INTO encountered_games (game_id, puuid, self_puuid, region, rso_platform_id, queue_type, update_at)
+                        VALUES (@gid, @puuid, 'self-many', '', '', '420', @ts)";
+                    g1.Parameters.AddWithValue("@gid", 1000L + i);
+                    g1.Parameters.AddWithValue("@puuid", puuid);
+                    g1.Parameters.AddWithValue("@ts", ts);
+                    await g1.ExecuteNonQueryAsync();
+                }
+
+                if (i % 6 == 0)
+                {
+                    await using var g2 = conn.CreateCommand();
+                    g2.Transaction = tx;
+                    g2.CommandText = @"
+                        INSERT INTO encountered_games (game_id, puuid, self_puuid, region, rso_platform_id, queue_type, update_at)
+                        VALUES (@gid, @puuid, 'self-many', '', '', '450', @ts)";
+                    g2.Parameters.AddWithValue("@gid", 2000L + i);
+                    g2.Parameters.AddWithValue("@puuid", puuid);
+                    g2.Parameters.AddWithValue("@ts", ts + 500L);
+                    await g2.ExecuteNonQueryAsync();
+                }
+            }
+
+            await tx.CommitAsync();
+        }
+
+        var page1 = await _store.QueryPlayersAsync("self-many", page: 1, pageSize: 50);
+        var page2 = await _store.QueryPlayersAsync("self-many", page: 2, pageSize: 50);
+        var page3 = await _store.QueryPlayersAsync("self-many", page: 3, pageSize: 50);
+        Assert.Equal(120, page1.TotalCount);
+        Assert.Equal(50, page1.Items.Count);
+        Assert.Equal(50, page2.Items.Count);
+        Assert.Equal(20, page3.Items.Count);
+        Assert.Equal("p-119", page1.Items[0].Puuid);
+        Assert.Equal("p-069", page2.Items[0].Puuid);
+        Assert.Equal("p-019", page3.Items[0].Puuid);
+
+        var tagged = await _store.QueryPlayersAsync("self-many", page: 1, pageSize: 50, filter: "tagged");
+        Assert.Equal(48, tagged.TotalCount);
+
+        var multiple = await _store.QueryPlayersAsync("self-many", page: 1, pageSize: 50, filter: "multiple");
+        Assert.Equal(20, multiple.TotalCount);
+
+        var search = await _store.QueryPlayersAsync("self-many", page: 1, pageSize: 50, search: "SPECIAL");
+        Assert.Equal(12, search.TotalCount);
+    }
+
     public void Dispose()
     {
         _store.Dispose();
