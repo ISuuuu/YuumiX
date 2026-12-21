@@ -4,6 +4,7 @@ using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Reactor.Hooks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using YuumiX.App.Composition;
 using YuumiX.App.Theming;
 using YuumiX.Core;
@@ -388,6 +389,7 @@ public sealed class OpggPage : Component<OpggPageProps>
                             .VAlign(VerticalAlignment.Center),
 
                         BodyStrong("OP.GG")
+                            .HeadingLevel(AutomationHeadingLevel.Level1)
                             .Foreground(OpggVisuals.OpggBrandColor)
                             .VAlign(VerticalAlignment.Center),
 

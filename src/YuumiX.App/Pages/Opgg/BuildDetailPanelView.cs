@@ -1,10 +1,10 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Opgg.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Opgg;
 
@@ -34,7 +34,7 @@ public sealed class BuildDetailPanelView : Component<BuildDetailPanelProps>
     {
         var build = Props.Build;
 
-        return ScrollViewer(
+        return (ScrollViewer(
             VStack(8,
                 // 模块 1：英雄概览标题栏
                 RenderTitleBar(build),
@@ -75,7 +75,12 @@ public sealed class BuildDetailPanelView : Component<BuildDetailPanelProps>
                 RenderCounterCard(build)
             )
             .Padding(new Thickness(0, 6, 0, 16))
-        );
+        ) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true);
     }
 
     private Element RenderTitleBar(OpggBuildData build)

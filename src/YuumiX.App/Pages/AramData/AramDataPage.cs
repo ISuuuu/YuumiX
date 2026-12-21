@@ -309,7 +309,7 @@ public sealed class AramDataPage : Component<AramDataPageProps>
                 [
                     VStack(4,
                         HStack(8,
-                            Subtitle("海克斯英雄榜").HeadingLevel(AutomationHeadingLevel.Level1),
+                            BodyLarge("海克斯英雄榜").SemiBold().HeadingLevel(AutomationHeadingLevel.Level1),
                             ui.Dataset != null
                                 ? Border(Caption($"v{ui.Dataset.GamePatch ?? ui.Dataset.DataVersion}").Foreground(Theme.AccentText))
                                     .Padding(8, 2)
@@ -497,8 +497,16 @@ public sealed class AramDataPage : Component<AramDataPageProps>
     {
         var fixedItems = new List<Element>
         {
-            Button("← 返回英雄榜", onBackToList)
+            Button(
+                HStack(6,
+                    Caption(Icons.ChevronLeft)
+                        .FontFamily(Icons.FontFamily)
+                        .VAlign(VerticalAlignment.Center),
+                    Body("返回英雄榜")
+                        .VAlign(VerticalAlignment.Center)),
+                onBackToList)
                 .CornerRadius(YuumiTheme.ControlRadius)
+                .AutomationName("返回英雄榜")
                 .HAlign(HorizontalAlignment.Left)
         };
         var items = new List<Element>();

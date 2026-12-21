@@ -38,7 +38,7 @@ public sealed class TierListPanelView : Component<TierListPanelProps>
             [GridSize.Auto, GridSize.Star()],
             [
                 RenderHeader().Grid(0, 0),
-                ScrollViewer(
+                (ScrollViewer(
                     Border(
                         ItemsRepeater(
                             Props.Items,
@@ -50,7 +50,12 @@ public sealed class TierListPanelView : Component<TierListPanelProps>
                         }
                     )
                     .Padding(new Thickness(12, 6, 12, 16))
-                )
+                ) with
+                {
+                    HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+                })
+                .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+                .IsTabStop(true)
                 .Grid(1, 0)
             ]
         );

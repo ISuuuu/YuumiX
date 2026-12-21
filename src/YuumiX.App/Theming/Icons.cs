@@ -182,7 +182,7 @@ public static class Icons
     /// <summary>加号：自动创建大厅。</summary>
     public const string Add = "\uE710";
 
-    /// <summary>锁：游戏设置锁定。</summary>
+    /// <summary>锁：游戏设置锁定（与 <see cref="View"/> 同用 E72E，作为独立语义别名保留）。</summary>
     public const string Lock = "\uE72E";
 
     /// <summary>电源：快速重启客户端。</summary>

@@ -41,17 +41,6 @@ internal static class SettingsVisuals
         VStack(8, GroupHeader(title), content)
             .Margin(top: isFirst ? 4 : 28);
 
-    /// <summary>纯信息行（关于页/更新卡），没有「可编辑」语义。值列占 Star 以获得有限宽度并真正换行。</summary>
-    public static Element InfoRow(string label, string value) =>
-        Grid(
-            [GridSize.Px(140), GridSize.Star()],
-            [GridSize.Auto],
-            [
-                Body(label).Grid(0, 0),
-                Body(value).Foreground(Theme.SecondaryText).TextWrapping().Grid(0, 1),
-            ]) with
-        { ColumnSpacing = 16 };
-
     public static Element ColorSwatch(string color) =>
         Border(Empty())
             .Width(56)

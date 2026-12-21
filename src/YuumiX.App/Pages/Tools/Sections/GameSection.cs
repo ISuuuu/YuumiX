@@ -324,7 +324,7 @@ internal static class GameSection
                         config.Functions.DefaultGameMode = mode;
                         ui.Commit(nameof(FunctionsConfig.DefaultGameMode));
                     }, automationName: "默认队列选择", width: 220, isEnabled: config.Functions.EnableAutoCreateLobby).HAlign(HorizontalAlignment.Right)),
-                ToolsVisuals.SubCard(i18n.T("tools.createLobbyBtn", "立即创建该模式大厅"),
+                ToolsVisuals.SubCard(i18n.T("tools.manualCreateLobbyLabel", "手动创建大厅"),
                     Button(i18n.T("tools.createLobbyBtn", "立即创建该模式大厅"), async () =>
                     {
                         try

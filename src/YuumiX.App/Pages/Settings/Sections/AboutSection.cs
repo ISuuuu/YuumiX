@@ -63,7 +63,7 @@ internal static class AboutSection
                 SettingsCardKit.Card(
                     i18n.T("settings.aboutRepository", "开源仓库"),
                     RepositoryUrl,
-                    Button(i18n.T("settings.aboutRepository", "开源仓库"), () =>
+                    Button(i18n.T("settings.openRepositoryBtn", "打开"), () =>
                     {
                         try
                         {
