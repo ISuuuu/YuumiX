@@ -1,13 +1,12 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using Windows.System;
 using YuumiX.App.Controls;
 using YuumiX.App.Pages.Career;
-using YuumiX.Core.Features.Summoner.Models;
-
 using YuumiX.App.Theming;
+using YuumiX.Core.Features.Summoner.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Navigation;
 
@@ -15,7 +14,7 @@ namespace YuumiX.App.Navigation;
 /// <param name="Profile">当前登录召唤师；为 <c>null</c> 时渲染占位头像。</param>
 /// <param name="IsConnected">客户端是否已连接，用来区分「未连接」与「未登录」。</param>
 /// <param name="IsPaneOpen">侧边栏是否展开：展开态显示 Riot ID 信息卡，收起态只留头像。</param>
-/// <param name="PaneWidth">当前侧边栏宽度（DIP，展开 210 / 收起 64）。卡片铺满栏宽，头像才能水平居中。</param>
+/// <param name="PaneWidth">当前侧边栏宽度（DIP，展开 210 / 收起 48）。卡片铺满栏宽，头像才能水平居中。</param>
 /// <param name="OnOpen">点击卡片时触发（跳转到生涯页）。</param>
 public sealed record SummonerPaneCardProps(
     SummonerProfile? Profile,
@@ -107,8 +106,9 @@ public sealed class SummonerPaneCard : Component<SummonerPaneCardProps>
         // （旧版同款处理——图标栏里给整张卡片画方框会显得像多画了个方块）。
         Element card = Props.IsPaneOpen
             ? Border(HStack(12, avatarWrap, text))
-                .Width(Props.PaneWidth)
+                .Width(Math.Max(0, Props.PaneWidth - 8))
                 .Height(CardHeight)
+                .Margin(new Thickness(4, 0, 4, 4))
                 .Padding(new Thickness(8, 0, 8, 0))
                 .CornerRadius(YuumiTheme.ControlRadius)
                 .Background(hovered ? Theme.SubtleFill : Theme.CardBackground)

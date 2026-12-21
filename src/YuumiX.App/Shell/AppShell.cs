@@ -37,10 +37,10 @@ namespace YuumiX.App.Shell;
 public sealed class AppShell : Component
 {
     /// <summary>
-    /// 侧边栏收起时的图标栏宽度（DIP）。对齐旧版 <c>.sidebar.collapsed</c> 的 64px。
-    /// 召唤师卡片在收起态要按这个宽度铺满整栏并把头像居中，所以这里单独定义常量供两处引用。
+    /// 侧边栏收起时的图标栏宽度（DIP）。对齐 WinUI 3 原生 48 DIP 紧凑栏与汉堡/导航图标槽宽度，
+    /// 召唤师卡片在收起态按此宽度居中，使头像与上方导航图标中心线严格对齐。
     /// </summary>
-    private const double PaneCompactWidth = 64;
+    private const double PaneCompactWidth = 48;
 
     /// <summary>侧边栏展开时的宽度（DIP），对齐旧版 <c>.sidebar.expanded</c> 的 210px。</summary>
     private const double PaneOpenWidth = 210;
@@ -231,11 +231,14 @@ public sealed class AppShell : Component
             menuKey);
         var footerItems = UseMemo(() => ShellNavigation.BuildFooterItems(i18n), currentLang.GetHashCode());
 
-        // 导航栏开合状态与初始化守卫（AGENTS.md §5.6）。
-        var (paneOpen, setPaneOpen) = UseState(services.Config.Personalization.NavigationPaneOpen);
-        var paneInitialized = UseRef(false);
+        // 导航栏开合状态与自适应显示模式守卫（AGENTS.md §5.6）。
+        var initialPaneOpen = services.Config.Personalization.NavigationPaneOpen;
+        var (paneOpen, setPaneOpen) = UseState(initialPaneOpen);
+        var (displayMode, setDisplayMode) = UseState(NavigationViewDisplayMode.Expanded);
+        var paneStateRef = UseRef<NavigationPaneState?>(null);
+        var paneState = paneStateRef.Current ??= new NavigationPaneState(initialPaneOpen);
         var paneLoadedHandler = UseRef<RoutedEventHandler?>(null);
-        paneLoadedHandler.Current ??= ShellNavigation.CreatePaneLoadedHandler(services, paneInitialized);
+        paneLoadedHandler.Current ??= ShellNavigation.CreatePaneLoadedHandler(paneState, setPaneOpen, setDisplayMode);
 
         UseEffect(() =>
         {
@@ -264,16 +267,16 @@ public sealed class AppShell : Component
         {
             SelectedTag = RouteCatalog.KeyFor(nav.CurrentRoute),
             IsSettingsVisible = false,
-            IsBackEnabled = nav.CanGoBack,
-            IsBackButtonVisible = nav.CanGoBack
-                ? NavigationViewBackButtonVisible.Visible
-                : NavigationViewBackButtonVisible.Collapsed,
-            OnBackRequested = () => nav.GoBack(),
-            PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact,
+            IsBackEnabled = false,
+            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+            PaneDisplayMode = NavigationViewPaneDisplayMode.Auto,
+            CompactModeThresholdWidth = ShellNavigation.CompactModeThresholdWidth,
+            ExpandedModeThresholdWidth = ShellNavigation.ExpandedModeThresholdWidth,
             OpenPaneLength = PaneOpenWidth,
             CompactPaneLength = PaneCompactWidth,
             IsPaneOpen = paneOpen,
-            IsPaneToggleButtonVisible = true,
+            IsPaneToggleButtonVisible = false,
+            IsTitleBarAutoPaddingEnabled = false,
             FooterMenuItems = footerItems,
             PaneFooter = VStack(
                 Border(Empty())
@@ -297,8 +300,10 @@ public sealed class AppShell : Component
             .Resources(builder => builder.Set("NavigationViewItemOnLeftMinHeight", 38d))
             // 「有新版本」无障碍/悬停提示：Set 在每次更新时重放，菜单重建后也能重新挂上。
             .Set(view => ShellUpdateBadge.ApplyUpdateHint(view, updateAvailable, updateNotice.Version))
+            .DisplayModeChanged(mode =>
+                ShellNavigation.HandleDisplayModeChanged(mode, navViewRef.Current, paneState, setPaneOpen, setDisplayMode))
             .PaneOpenChanged(open =>
-                ShellNavigation.HandlePaneOpenChanged(open, paneInitialized, setPaneOpen, services, shellLogger))
+                ShellNavigation.HandlePaneOpenChanged(open, navViewRef.Current, paneState, setPaneOpen, services, shellLogger))
             .OnMountAdd(element =>
             {
                 var view = (NavigationView)element;
@@ -314,15 +319,23 @@ public sealed class AppShell : Component
                 navViewRef.Current = null;
             });
 
+        bool showUpdateDot = updateAvailable && !(displayMode == NavigationViewDisplayMode.Minimal && !paneOpen);
         var updateOverlay = ShellUpdateBadge.BuildOverlay(
-            updateAvailable,
+            showUpdateDot,
             navViewRef,
             updateDotRef,
             updateOverlayRef,
             updateDotLayoutHandler.Current!,
             shellLogger);
 
-        var titleBar = ShellTitleBar.Build(isClientConnected, gamePhase, mapSide, i18n);
+        var titleBar = ShellTitleBar.Build(
+            isClientConnected,
+            gamePhase,
+            mapSide,
+            nav.CanGoBack,
+            () => nav.GoBack(),
+            () => ShellNavigation.HandlePaneToggleRequested(navViewRef.Current),
+            i18n);
 
         var contentContainer = Grid(
             [GridSize.Star()],
@@ -390,7 +403,7 @@ public sealed class AppShell : Component
             {
                 var (initialW, initialH) = WindowMetrics.CalculateWindowSize(AppHost.Scale.CurrentDpiScale);
                 w = initialW;
-                h = Math.Max(400, initialH - 32);
+                h = Math.Max(400, initialH - 48);
             }
 
             var scaledContent = contentContainer

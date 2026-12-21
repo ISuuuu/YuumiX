@@ -237,7 +237,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 5. **滚动容器一律用 `ScrollViewer`，禁止 `ScrollView`**：`ScrollView` 把内容放在 `ScrollPresenter` 的独立 Composition Visual 上，靠浮点 `Visual.Offset` 驱动，**绕过 XAML 布局取整** → 内容落在亚像素位置 → DirectWrite 失去像素网格拟合 → **该滚动区内所有文字整体发虚**（笔画变胖、边缘过渡带约翻倍；实测归一化梯度 0.26 vs 0.40）。编译通过、零告警，只在观感上退化（上游同类现象：microsoft-ui-xaml#1579）。
     - 诊断判据：同一窗口内，滚动区**外**的元素（侧边栏图标、裸 `Border` 里的按钮）明显更锐利；与字号、字重、颜色、字体、运行时版本全部无关，改这些只会空转。
     - 焦点约定：承载表单的 `ScrollViewer` 加 **`.IsTabStop(true)` 修饰符**，**不要** `.Set(sv => sv.IsTabStop = true)`（控件走池回收，Set 写入会在重渲染时丢失，触发 `REACTOR_POOL_001`）。否则点空白会把焦点下发给第一个输入框（microsoft-ui-xaml#597）。
-6. **`NavigationView.IsPaneOpen` 初值不能在渲染期赋**，必须 `Loaded` → `DispatcherQueue.TryEnqueue(Low, ...)` 延后校正，并用 `paneInitialized` 守卫 `PaneOpenChanged`（详见 `AppShell.cs` 现有实现）。
+6. **`NavigationView` 使用 `Auto` 模式配顶部 `TitleBar` 切换按钮，`IsPaneOpen` 初值与跨断点缩放必须由 `NavigationPaneState` + `Loaded` / `DisplayModeChanged` 协同校正**，避免渲染期直接赋初值引发首帧闪烁或窄窗覆层污染持久化偏好（详见 `AppShell.cs` 与 `ShellNavigation.cs` 现有实现）。
 7. **事件订阅走 `OnMountAdd` / `OnUnmountAdd`，委托用 `UseRef` 缓存成同一实例**（`-=` 才能摘得掉）。
    在 `.Set(c => c.Event += h)` 里订阅会随每次重渲染叠加，触发 `REACTOR_EVENT_001`（见 §5.12）。
 8. **`DispatcherQueue.TryEnqueue` 优先级参数在前**：`(priority, callback)`。

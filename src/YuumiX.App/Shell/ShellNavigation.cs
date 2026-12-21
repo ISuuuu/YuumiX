@@ -27,10 +27,108 @@ using static Microsoft.UI.Reactor.Factories;
 namespace YuumiX.App.Shell;
 
 /// <summary>
+/// 侧边栏开合与自适应显示模式状态机，将「当前视觉开合态」与「用户宽窗常驻偏好」解耦。
+/// 纯决策方法不依赖 <see cref="NavigationView"/> 控件实例，供单元测试直接覆盖。
+/// </summary>
+internal sealed class NavigationPaneState(bool initialPreferredOpen)
+{
+    internal bool Initialized { get; set; }
+
+    internal bool PreferredExpandedOpen { get; set; } = initialPreferredOpen;
+
+    internal NavigationViewDisplayMode CurrentDisplayMode { get; set; } = NavigationViewDisplayMode.Expanded;
+
+    internal int SuppressPersistDepth { get; private set; }
+
+    internal int ReconcileSequence { get; set; }
+
+    internal bool IsPersistSuppressed => SuppressPersistDepth > 0;
+
+    internal void BeginSuppressPersist() => SuppressPersistDepth++;
+
+    internal void EndSuppressPersist()
+    {
+        if (SuppressPersistDepth > 0)
+        {
+            SuppressPersistDepth--;
+        }
+    }
+
+    internal (bool TargetOpen, bool RequiresDeferredOpen) EvaluateInitialLoad(
+        NavigationViewDisplayMode displayMode,
+        bool currentIsPaneOpen)
+    {
+        CurrentDisplayMode = displayMode;
+
+        if (displayMode != NavigationViewDisplayMode.Expanded)
+        {
+            // 窄窗启动绝不强行弹出遮挡浮层，也不覆盖用户的宽窗常驻偏好。
+            return (TargetOpen: false, RequiresDeferredOpen: false);
+        }
+
+        if (!PreferredExpandedOpen)
+        {
+            // 收起态同步关闭，避免模板默认展开造成首帧「先开后收」闪烁。
+            return (TargetOpen: false, RequiresDeferredOpen: false);
+        }
+
+        return (TargetOpen: true, RequiresDeferredOpen: !currentIsPaneOpen);
+    }
+
+    internal (bool ShouldApplyVisual, bool TargetOpen, bool ShouldPersist) EvaluatePaneOpenChanged(
+        bool open,
+        NavigationViewDisplayMode liveDisplayMode,
+        double actualWidth)
+    {
+        if (!Initialized)
+        {
+            return (false, open, false);
+        }
+
+        bool isUserExpandedToggle = !IsPersistSuppressed
+            && CurrentDisplayMode == NavigationViewDisplayMode.Expanded
+            && liveDisplayMode == NavigationViewDisplayMode.Expanded
+            && (actualWidth <= 0 || actualWidth >= ShellNavigation.ExpandedModeThresholdWidth);
+
+        if (isUserExpandedToggle)
+        {
+            PreferredExpandedOpen = open;
+            return (true, open, true);
+        }
+
+        return (true, open, false);
+    }
+
+    internal (bool ShouldReconcilePane, bool TargetOpen) EvaluateDisplayModeChanged(
+        NavigationViewDisplayMode newMode,
+        bool currentIsPaneOpen)
+    {
+        CurrentDisplayMode = newMode;
+
+        if (!Initialized)
+        {
+            return (false, currentIsPaneOpen);
+        }
+
+        if (newMode == NavigationViewDisplayMode.Expanded)
+        {
+            return (true, PreferredExpandedOpen);
+        }
+
+        return (false, currentIsPaneOpen);
+    }
+}
+
+/// <summary>
 /// 侧边栏导航项构建、开合状态校正、动作项/路由项分发、游戏阶段自动跳转及页面路由工厂。
 /// </summary>
 internal static class ShellNavigation
 {
+    /// <summary>进入 Compact（图标栏）模式的最小窗口宽度（DIP，WinUI 3 原生默认值）。</summary>
+    internal const double CompactModeThresholdWidth = 641d;
+
+    /// <summary>进入 Expanded（内联常驻）模式的最小窗口宽度（DIP，WinUI 3 原生默认值）。</summary>
+    internal const double ExpandedModeThresholdWidth = 1008d;
     /// <summary>构造主导航区菜单项，按隐藏菜单配置过滤并应用当前语言标签。</summary>
     internal static NavigationViewItemData[] BuildPrimaryMenuItems(
         I18nService i18n,
@@ -101,9 +199,13 @@ internal static class ShellNavigation
 
     /// <summary>
     /// 创建 NavigationView.Loaded 回调（需经 UseRef 缓存为稳定委托）：
-    /// 收起态在 Loaded 同步校正以避免「先开后收」闪烁，展开态延后到调度器 Low 优先级以保证标签正常渲染。
+    /// 按当前显示模式与持久化偏好校正初值，窄窗启动保持收起且不污染偏好，
+    /// 宽窗展开态若模板未默认打开则延后到调度器 Low 优先级以保证标签正常渲染。
     /// </summary>
-    internal static RoutedEventHandler CreatePaneLoadedHandler(AppServices services, Ref<bool> paneInitialized) =>
+    internal static RoutedEventHandler CreatePaneLoadedHandler(
+        NavigationPaneState paneState,
+        Action<bool> setPaneOpen,
+        Action<NavigationViewDisplayMode> setDisplayMode) =>
         (sender, _) =>
         {
             if (sender is not NavigationView view)
@@ -111,60 +213,159 @@ internal static class ShellNavigation
                 return;
             }
 
-            var desired = services.Config.Personalization.NavigationPaneOpen;
+            var mode = view.DisplayMode;
+            var (targetOpen, requiresDeferredOpen) = paneState.EvaluateInitialLoad(mode, view.IsPaneOpen);
+            setDisplayMode(mode);
 
-            if (!desired)
+            if (!requiresDeferredOpen)
             {
-                // 收起态：Loaded 里同步校正即可。标签渲染问题只影响「展开」方向，
-                // 收起不需要等布局；同步赋值能在首帧呈现前把面板收回，
-                // 否则模板应用阶段的展开默认态会先呈现一帧，形成「先开后收」的闪烁。
-                if (view.IsPaneOpen)
+                paneState.BeginSuppressPersist();
+                try
                 {
-                    view.IsPaneOpen = false;
+                    if (view.IsPaneOpen != targetOpen)
+                    {
+                        view.IsPaneOpen = targetOpen;
+                    }
+                }
+                finally
+                {
+                    paneState.EndSuppressPersist();
                 }
 
-                paneInitialized.Current = true;
+                setPaneOpen(view.IsPaneOpen);
+                paneState.Initialized = true;
                 return;
             }
 
-            // 展开态：菜单项此时可能尚未完成首轮布局。LeftCompact 模式下菜单项的
-            // 文字标签由「面板是否已展开」驱动，若在模板应用阶段就赋值 IsPaneOpen，
-            // 标签状态不会被刷新（展开后只剩图标、没有文字）。因此推到调度器队列的
-            // Low 优先级：等首轮布局结束、菜单项已按收起态创建完毕后再展开，标签才正常。
+            // 宽窗偏好展开但模板当前仍处于收起态：推到调度器队列 Low 优先级等首轮布局完成再展开，
+            // 避免 LeftCompact/Auto 切换阶段文字标签状态未刷新。
             view.DispatcherQueue.TryEnqueue(
                 DispatcherQueuePriority.Low,
                 () =>
                 {
-                    if (!view.IsPaneOpen)
+                    paneState.BeginSuppressPersist();
+                    try
                     {
-                        view.IsPaneOpen = true;
+                        var liveMode = view.DisplayMode;
+                        setDisplayMode(liveMode);
+
+                        if (liveMode == NavigationViewDisplayMode.Expanded && !view.IsPaneOpen)
+                        {
+                            view.IsPaneOpen = true;
+                        }
+                        else if (liveMode != NavigationViewDisplayMode.Expanded && view.IsPaneOpen)
+                        {
+                            view.IsPaneOpen = false;
+                        }
+                    }
+                    finally
+                    {
+                        paneState.EndSuppressPersist();
                     }
 
-                    // 校正完成后才算初始化结束：校正本身也会触发 PaneOpenChanged，
-                    // 那时若守卫已放行，就会把配置误写成控件的中间态。
-                    paneInitialized.Current = true;
+                    setPaneOpen(view.IsPaneOpen);
+                    paneState.Initialized = true;
                 });
         };
 
     /// <summary>
-    /// 导航栏开合变化 → 更新本地状态并写回 config.json（跨启动恢复）。
-    /// 初始化阶段（模板应用复位）触发的事件由 paneInitialized 守卫忽略。
+    /// 窗口跨断点缩放导致的显示模式变化：
+    /// 切回 Expanded 时按用户偏好恢复并排队一次 High 优先级续延兜底（防 WinUI 晚于本事件自动 OpenPane）；
+    /// 切入 Compact / Minimal 时仅同步视觉态，不覆盖持久化偏好。
     /// </summary>
-    internal static void HandlePaneOpenChanged(
-        bool open,
-        Ref<bool> paneInitialized,
+    internal static void HandleDisplayModeChanged(
+        NavigationViewDisplayMode newMode,
+        NavigationView? view,
+        NavigationPaneState paneState,
         Action<bool> setPaneOpen,
-        AppServices services,
-        ILogger logger)
+        Action<NavigationViewDisplayMode> setDisplayMode)
     {
-        if (!paneInitialized.Current)
+        setDisplayMode(newMode);
+        var (shouldReconcilePane, targetOpen) = paneState.EvaluateDisplayModeChanged(newMode, view?.IsPaneOpen ?? false);
+
+        if (!shouldReconcilePane)
+        {
+            if (paneState.Initialized && view is not null)
+            {
+                setPaneOpen(view.IsPaneOpen);
+            }
+
+            return;
+        }
+
+        if (view is null)
         {
             return;
         }
 
-        setPaneOpen(open);
+        paneState.BeginSuppressPersist();
+        int seq = ++paneState.ReconcileSequence;
 
-        if (services.Config.Personalization.NavigationPaneOpen == open)
+        if (view.IsPaneOpen != targetOpen)
+        {
+            view.IsPaneOpen = targetOpen;
+        }
+
+        setPaneOpen(targetOpen);
+
+        var dispatcherQueue = view.DispatcherQueue;
+        if (dispatcherQueue is null)
+        {
+            paneState.EndSuppressPersist();
+            return;
+        }
+
+        bool enqueued = dispatcherQueue.TryEnqueue(
+            DispatcherQueuePriority.High,
+            () =>
+            {
+                try
+                {
+                    if (paneState.ReconcileSequence == seq
+                        && view.DisplayMode == NavigationViewDisplayMode.Expanded
+                        && view.IsPaneOpen != paneState.PreferredExpandedOpen)
+                    {
+                        view.IsPaneOpen = paneState.PreferredExpandedOpen;
+                    }
+
+                    if (paneState.ReconcileSequence == seq)
+                    {
+                        setPaneOpen(view.IsPaneOpen);
+                    }
+                }
+                finally
+                {
+                    paneState.EndSuppressPersist();
+                }
+            });
+
+        if (!enqueued)
+        {
+            paneState.EndSuppressPersist();
+        }
+    }
+
+    /// <summary>
+    /// 导航栏开合变化 → 始终同步本地视觉状态；仅在宽窗 Expanded 且非初始化/缩放校正期时写回 config.json。
+    /// </summary>
+    internal static void HandlePaneOpenChanged(
+        bool open,
+        NavigationView? view,
+        NavigationPaneState paneState,
+        Action<bool> setPaneOpen,
+        AppServices services,
+        ILogger logger)
+    {
+        var liveMode = view?.DisplayMode ?? paneState.CurrentDisplayMode;
+        var actualWidth = view?.ActualWidth ?? 0;
+        var (shouldApplyVisual, targetOpen, shouldPersist) = paneState.EvaluatePaneOpenChanged(open, liveMode, actualWidth);
+
+        if (shouldApplyVisual)
+        {
+            setPaneOpen(targetOpen);
+        }
+
+        if (!shouldPersist || services.Config.Personalization.NavigationPaneOpen == open)
         {
             return;
         }
@@ -178,6 +379,18 @@ internal static class ShellNavigation
         {
             logger.LogWarning(ex, "导航栏开合状态写入 config.json 失败，本次变更不会跨启动保留");
         }
+    }
+
+    /// <summary>响应顶部 TitleBar 的侧栏切换按钮点击。</summary>
+    internal static void HandlePaneToggleRequested(NavigationView? view)
+    {
+        if (view is null)
+        {
+            return;
+        }
+
+        // 不包裹 SuppressPersist：这是用户显式切换，是否持久化交由 PaneOpenChanged 按显示模式判定。
+        view.IsPaneOpen = !view.IsPaneOpen;
     }
 
     /// <summary>

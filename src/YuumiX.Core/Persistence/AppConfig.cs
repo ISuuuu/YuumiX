@@ -225,11 +225,11 @@ public sealed class PersonalizationConfig
     public string DarkDeathsNumberColor { get; set; } = "#ffff8d8d";
 
     /// <summary>
-    /// 侧边导航展开状态。YuumiX 自加字段，原版 Rust 侧没有（跨启动记住导航栏开合）。
-    /// <c>false</c> = 收起（64px 图标栏，对齐旧版 <c>.sidebar.collapsed</c>，也是默认值）；
-    /// <c>true</c> = 展开（210px，含文字标签）。
+    /// 侧边导航展开状态。YuumiX 自加字段，原版 Rust 侧没有（跨启动记住宽窗下的导航栏开合偏好）。
+    /// <c>true</c> = 宽窗常驻展开（210px，含文字标签，也是默认值）；
+    /// <c>false</c> = 宽窗收起（48px 图标栏）。窄窗下的自动折叠与浮层操作不覆盖此值。
     /// </summary>
-    public bool NavigationPaneOpen { get; set; }
+    public bool NavigationPaneOpen { get; set; } = true;
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtraFields { get; set; }

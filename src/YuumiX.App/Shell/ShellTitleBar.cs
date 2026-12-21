@@ -14,12 +14,16 @@ namespace YuumiX.App.Shell;
 internal static class ShellTitleBar
 {
     /// <summary>
-    /// 构造主窗口系统 TitleBar（高度由 AppWindowTitleBar Standard 档锁定 32 DIP）。
+    /// 构造主窗口系统 TitleBar（高度由 <see cref="WindowTitleBarHeight.Tall"/> 锁定 48 DIP，
+    /// 左侧集成原生返回键与侧边栏切换按钮，对齐 WinUI 3 Gallery / Win11 现代窗体规范）。
     /// </summary>
     internal static Element Build(
         bool isClientConnected,
         GamePhase gamePhase,
         string? mapSide,
+        bool canGoBack,
+        Action onBackRequested,
+        Action onPaneToggleRequested,
         I18nService? i18n = null) =>
         TitleBar("YuumiX") with
         {
@@ -29,7 +33,13 @@ internal static class ShellTitleBar
             // 对应原 CustomTitleBar.vue 的 titlebar-phase：已连接且非空闲时展示阶段中文名；
             // 活跃对局三阶段已知阵营时追加红蓝方（旧版 mapSideLabel）。
             Subtitle = GetPhaseSubtitle(isClientConnected, gamePhase, mapSide, i18n),
-            IsBackButtonVisible = false,
+            IsBackButtonVisible = canGoBack,
+            IsBackButtonEnabled = canGoBack,
+            OnBackRequested = onBackRequested,
+            IsPaneToggleButtonVisible = true,
+            OnPaneToggleRequested = onPaneToggleRequested,
+            HeightOption = WindowTitleBarHeight.Tall,
+            AutoRefreshDragRegions = true,
         };
 
     /// <summary>

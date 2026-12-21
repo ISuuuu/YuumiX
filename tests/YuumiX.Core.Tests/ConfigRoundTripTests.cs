@@ -135,6 +135,40 @@ public sealed class ConfigRoundTripTests
         Assert.True(config.General.AramDataAutoOpen);
     }
 
+    [Fact]
+    public void NavigationPaneOpen_DefaultsToTrue_WhenKeyAbsent()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.File("config.json");
+
+        var root = Fixture.ReadObject();
+        root["Personalization"]!.AsObject().Remove("NavigationPaneOpen");
+        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), NoBom);
+
+        var config = NewStore(path).Load();
+
+        Assert.True(config.Personalization.NavigationPaneOpen);
+    }
+
+    [Fact]
+    public void NavigationPaneOpen_PreservesExplicitFalse_OnRoundTrip()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.File("config.json");
+
+        var root = Fixture.ReadObject();
+        root["Personalization"]!.AsObject()["NavigationPaneOpen"] = false;
+        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), NoBom);
+
+        var store = NewStore(path);
+        var loaded = store.Load();
+        Assert.False(loaded.Personalization.NavigationPaneOpen);
+
+        store.Save(loaded);
+        var reloaded = store.Load();
+        Assert.False(reloaded.Personalization.NavigationPaneOpen);
+    }
+
     /// <summary>
     /// 未建模的字段（例如将来 Yuumi 新增、或用户手工加的键）必须原样写回。
     ///

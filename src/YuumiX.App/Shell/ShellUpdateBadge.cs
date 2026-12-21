@@ -175,8 +175,8 @@ internal static class ShellUpdateBadge
             }
 
             // 模板结构变化导致找不到图标时的兜底：按已知的内边距估算
-            //（收起态图标在 64px 栏内居中，展开态起于 16px 内边距）。
-            double iconRight = view.IsPaneOpen ? 32 : 40;
+            //（48px 收起态图标居中右缘 32，展开态起于 16px 内边距右缘同样为 32）。
+            double iconRight = 32;
             left = origin.X + iconRight - UpdateDotSize;
             top = origin.Y + 8;
         }
