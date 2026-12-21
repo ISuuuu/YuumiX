@@ -50,8 +50,15 @@ public sealed class MatchService : IMatchService
     private readonly TimeSpan _historyTtl;
     private readonly TimeProvider _time;
 
-    /// <summary>详情缓存：已结束的对局不会变，可以长期复用，直到 <see cref="InvalidateCache"/>。</summary>
+    /// <summary>对局详情缓存上限；超出后按 FIFO 淘汰较早已完成条目，避免常驻内存线性增长。</summary>
+    internal const int MaxCachedDetails = 200;
+
+    /// <summary>玩家战绩池缓存上限；超出后淘汰最久未刷新且当前空闲的池子。</summary>
+    internal const int MaxCachedPlayers = 32;
+
+    /// <summary>详情缓存：已结束的对局不会变，可以长期复用，直到超出上限或 <see cref="InvalidateCache"/>。</summary>
     private readonly ConcurrentDictionary<long, Lazy<Task<MatchDetail?>>> _details = new();
+    private readonly ConcurrentQueue<long> _detailOrder = new();
 
     /// <summary>飞行中的分页请求：同参数并发共享一次 HTTP，结束后立即移除。</summary>
     private readonly ConcurrentDictionary<string, Lazy<Task<MatchHistoryPage>>> _pages = new(StringComparer.Ordinal);
@@ -108,6 +115,9 @@ public sealed class MatchService : IMatchService
     /// <summary>当前缓存的详情条数（诊断与测试用）。</summary>
     internal int CachedDetailCount => _details.Count;
 
+    /// <summary>当前缓存的玩家战绩池数量（诊断与测试用）。</summary>
+    internal int CachedPlayerCount => _playerStates.Count;
+
     /// <summary>当前飞行中的分页请求数（诊断与测试用）。</summary>
     internal int InFlightPageCount => _pages.Count;
 
@@ -152,11 +162,15 @@ public sealed class MatchService : IMatchService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gameId);
         cancellationToken.ThrowIfCancellationRequested();
 
-        Lazy<Task<MatchDetail?>> entry = _details.GetOrAdd(
-            gameId,
-            id => new Lazy<Task<MatchDetail?>>(
-                () => FetchDetailAsync(id, CancellationToken.None),
-                LazyThreadSafetyMode.ExecutionAndPublication));
+        var created = new Lazy<Task<MatchDetail?>>(
+            () => FetchDetailAsync(gameId, CancellationToken.None),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+        Lazy<Task<MatchDetail?>> entry = _details.GetOrAdd(gameId, created);
+        if (ReferenceEquals(entry, created))
+        {
+            _detailOrder.Enqueue(gameId);
+            EvictOverflowDetails(keepGameId: gameId);
+        }
 
         Task<MatchDetail?> task = entry.Value;
         Task cleanup = task.ContinueWith(completed =>
@@ -176,9 +190,77 @@ public sealed class MatchService : IMatchService
     {
         int details = _details.Count;
         _details.Clear();
+        while (_detailOrder.TryDequeue(out _))
+        {
+        }
         _pages.Clear();
         _playerStates.Clear();
         _logger?.LogDebug("战绩缓存已清空（详情 {Count} 条）", details);
+    }
+
+    private void EvictOverflowDetails(long keepGameId)
+    {
+        int attempts = _detailOrder.Count;
+        while (_details.Count > MaxCachedDetails && attempts-- > 0 && _detailOrder.TryDequeue(out long oldestId))
+        {
+            if (oldestId == keepGameId)
+            {
+                _detailOrder.Enqueue(oldestId);
+                continue;
+            }
+
+            if (_details.TryGetValue(oldestId, out var existing))
+            {
+                if (!existing.IsValueCreated || !existing.Value.IsCompleted)
+                {
+                    _detailOrder.Enqueue(oldestId);
+                    continue;
+                }
+
+                _details.TryRemove(new KeyValuePair<long, Lazy<Task<MatchDetail?>>>(oldestId, existing));
+            }
+        }
+    }
+
+    private void EvictOverflowPlayerStates(string keepPuuid)
+    {
+        while (_playerStates.Count > MaxCachedPlayers)
+        {
+            string? candidateKey = null;
+            PlayerMatchState? candidateState = null;
+            long oldestTicks = long.MaxValue;
+
+            foreach (var (key, value) in _playerStates)
+            {
+                if (string.Equals(key, keepPuuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (value.Lock.CurrentCount == 0)
+                {
+                    continue;
+                }
+
+                if (value.RefreshedAtTicks < oldestTicks)
+                {
+                    oldestTicks = value.RefreshedAtTicks;
+                    candidateKey = key;
+                    candidateState = value;
+                }
+            }
+
+            if (candidateKey is null || candidateState is null)
+            {
+                break;
+            }
+
+            // 不强制 Dispose SemaphoreSlim，避免与并发等待者产生 ObjectDisposedException 竞态，交给 GC 回收。
+            if (!_playerStates.TryRemove(new KeyValuePair<string, PlayerMatchState>(candidateKey, candidateState)))
+            {
+                break;
+            }
+        }
     }
 
     public void InvalidateHistoryCache()
@@ -240,7 +322,12 @@ public sealed class MatchService : IMatchService
         int endIndex,
         CancellationToken cancellationToken)
     {
-        PlayerMatchState state = _playerStates.GetOrAdd(puuid, _ => new PlayerMatchState());
+        var createdState = new PlayerMatchState();
+        PlayerMatchState state = _playerStates.GetOrAdd(puuid, createdState);
+        if (ReferenceEquals(state, createdState) && _playerStates.Count > MaxCachedPlayers)
+        {
+            EvictOverflowPlayerStates(puuid);
+        }
         await state.Lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

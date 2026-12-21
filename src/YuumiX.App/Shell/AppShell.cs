@@ -258,7 +258,8 @@ public sealed class AppShell : Component
         {
             Transition = pageTransition,
             CacheMode = NavigationCacheMode.Enabled,
-            CacheSize = RouteCatalog.All.Count,
+            // 仅保活最近 2 个高频互切页面以控制原生 XAML 视觉树内存占用；业务数据已由 Core 服务缓存。
+            CacheSize = 2,
         };
 
         var updateDotLayoutHandler = UseRef<EventHandler<object>?>(null);

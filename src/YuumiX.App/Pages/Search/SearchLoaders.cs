@@ -44,6 +44,9 @@ internal static class SearchLoaders
     /// <summary>战绩列表单页条数：前两页由 LCU 预拉取，第 21 局起走腾讯 SGP 接口增量。</summary>
     internal const int PageSize = 10;
 
+    /// <summary>段位与隐私静态缓存容量上限；超出后优先清理过期项再裁剪超量条目。</summary>
+    private const int MaxParticipantCacheEntries = 256;
+
     /// <summary>段位与私密状态跨选中缓存（TTL 5min / 10min）。</summary>
     private static readonly ConcurrentDictionary<string, (string? Tier, string? RankText, long Timestamp)> RankCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, (bool IsPrivate, long Timestamp)> PrivacyCache = new(StringComparer.Ordinal);
@@ -176,6 +179,8 @@ internal static class SearchLoaders
                             {
                                 RankCache[p.Puuid] = (null, null, now);
                             }
+
+                            PruneCacheIfNeeded(RankCache, now, RankCacheTtl.TotalMilliseconds, static v => v.Timestamp);
                         }
                     }
 
@@ -212,6 +217,8 @@ internal static class SearchLoaders
                                 {
                                     PrivacyCache[p.Puuid] = (false, now);
                                 }
+
+                                PruneCacheIfNeeded(PrivacyCache, now, PrivacyCacheTtl.TotalMilliseconds, static v => v.Timestamp);
                             }
                         }
                     }
@@ -246,6 +253,42 @@ internal static class SearchLoaders
         var updatedBlue = detail.Blue with { Players = detail.Blue.Players.Select(MapPlayer).ToList() };
         var updatedRed = detail.Red with { Players = detail.Red.Players.Select(MapPlayer).ToList() };
         return new(detail with { Blue = updatedBlue, Red = updatedRed }, failures > 0);
+    }
+
+    private static void PruneCacheIfNeeded<TValue>(
+        ConcurrentDictionary<string, TValue> cache,
+        long now,
+        double ttlMs,
+        Func<TValue, long> getTimestamp)
+    {
+        if (cache.Count <= MaxParticipantCacheEntries)
+        {
+            return;
+        }
+
+        foreach (var (key, value) in cache)
+        {
+            if (now - getTimestamp(value) >= ttlMs)
+            {
+                cache.TryRemove(key, out _);
+            }
+        }
+
+        if (cache.Count <= MaxParticipantCacheEntries)
+        {
+            return;
+        }
+
+        var oldestKeys = cache
+            .OrderBy(kv => getTimestamp(kv.Value))
+            .Take(cache.Count - MaxParticipantCacheEntries)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        foreach (var key in oldestKeys)
+        {
+            cache.TryRemove(key, out _);
+        }
     }
 
     internal static async Task RunParticipantEnrichmentAsync(Func<Task> load, Action<Exception> onError, CancellationToken cancellationToken)

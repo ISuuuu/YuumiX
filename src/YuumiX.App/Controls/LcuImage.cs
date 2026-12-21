@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
@@ -36,18 +35,25 @@ public sealed class LcuImage : Component<LcuImageProps>
     /// </summary>
     private const double SupersampleMaxSize = 48;
 
-    /// <summary>已解码图标源缓存上限；超过后整体清空（都是本机磁盘小图标，重建只多几毫秒）。</summary>
-    private const int ImageSourceCacheLimit = 512;
+    /// <summary>已解码图标源缓存上限；超出后按 LRU 淘汰最久未使用的条目。</summary>
+    private const int ImageSourceCacheLimit = 160;
+
+    private static readonly Lock CacheGate = new();
+    private static readonly Dictionary<string, LinkedListNode<(string Key, BitmapImage Image)>> ImageSourceCache = new(StringComparer.Ordinal);
+    private static readonly LinkedList<(string Key, BitmapImage Image)> ImageSourceLru = new();
 
     /// <summary>
-    /// 已解码的图标源缓存，key = 绝对 URI + 解码宽度。
-    ///
-    /// <c>Image(uri)</c> 每次渲染都会新建 <c>BitmapImage</c>：点一下卡片选中这种纯本地状态变更
-    /// 也会让整格缩略图重新解码，中间有一两帧是空的，表现就是页面闪一下。
-    /// 复用同一个已解码源后，重复渲染只是把同一个 Source 再赋一次，不再产生空白帧。
-    /// 已解码源必须在 UI 线程创建，所以本类只在 Render 里填充它。
+    /// 清空已解码图标源的静态强引用缓存（如窗口隐藏到托盘时释放 WIC/D2D 原生内存）。
+    /// 当前可视树中已挂载的 <c>Image.Source</c> 仍各自持有引用，不会闪烁或变空。
     /// </summary>
-    private static readonly ConcurrentDictionary<string, BitmapImage> ImageSourceCache = new(StringComparer.Ordinal);
+    internal static void ClearCache()
+    {
+        lock (CacheGate)
+        {
+            ImageSourceCache.Clear();
+            ImageSourceLru.Clear();
+        }
+    }
 
     public override Element Render()
     {
@@ -168,25 +174,37 @@ public sealed class LcuImage : Component<LcuImageProps>
         int decodeWidth = Math.Max(1, (int)Math.Round(size * sample));
         string key = $"{uri}|{decodeWidth}";
 
-        if (ImageSourceCache.TryGetValue(key, out BitmapImage? cached))
+        lock (CacheGate)
         {
-            return cached;
+            if (ImageSourceCache.TryGetValue(key, out var existing))
+            {
+                if (!ReferenceEquals(existing, ImageSourceLru.First))
+                {
+                    ImageSourceLru.Remove(existing);
+                    ImageSourceLru.AddFirst(existing);
+                }
+
+                return existing.Value.Image;
+            }
+
+            // 解码参数必须在 UriSource 之前设置，否则会先按原图尺寸解一遍再按新尺寸重解。
+            var source = new BitmapImage
+            {
+                DecodePixelType = DecodePixelType.Logical,
+                DecodePixelWidth = decodeWidth,
+            };
+            source.UriSource = new Uri(uri);
+
+            while (ImageSourceCache.Count >= ImageSourceCacheLimit && ImageSourceLru.Last is { } oldest)
+            {
+                ImageSourceLru.RemoveLast();
+                ImageSourceCache.Remove(oldest.Value.Key);
+            }
+
+            var node = ImageSourceLru.AddFirst((key, source));
+            ImageSourceCache[key] = node;
+            return source;
         }
-
-        if (ImageSourceCache.Count >= ImageSourceCacheLimit)
-        {
-            ImageSourceCache.Clear();
-        }
-
-        // 解码参数必须在 UriSource 之前设置，否则会先按原图尺寸解一遍再按新尺寸重解。
-        var source = new BitmapImage
-        {
-            DecodePixelType = DecodePixelType.Logical,
-            DecodePixelWidth = decodeWidth,
-        };
-        source.UriSource = new Uri(uri);
-
-        return ImageSourceCache.GetOrAdd(key, source);
     }
 
     private static async Task ResolveAsync(

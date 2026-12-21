@@ -75,6 +75,8 @@
   <ItemGroup>
     <!-- BannedSymbols.txt 的条目格式与文档注释 ID 一致（T:/M:/P:），条目含义见文件内注释 -->
     <AdditionalFiles Include="BannedSymbols.txt" />
+    <!-- 桌面助手对吞吐不敏感，开启适度省内存 GC（1-9）以加快 WinUI 3 RCW 与原生对象释放 -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
 
   <!--

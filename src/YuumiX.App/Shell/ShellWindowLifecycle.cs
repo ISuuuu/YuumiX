@@ -69,6 +69,7 @@ internal static class ShellWindowLifecycle
 
             e.Cancel = true;
             window.Hide();
+            TrimUiMemoryOnHide();
         }
 
         MainWindowRegistry.Register(window);
@@ -180,6 +181,7 @@ internal static class ShellWindowLifecycle
                     window.Hide();
                     // 隐藏态改透明度不会被看到，但能让下次显示恢复正常。
                     window.SetOpacity(1);
+                    TrimUiMemoryOnHide();
                     logger.LogInformation("静默启动：主窗口已隐藏到托盘");
                     return;
                 }
@@ -273,6 +275,16 @@ internal static class ShellWindowLifecycle
             tray.DoubleClick -= Restore;
             tray.RightClick -= OpenMenu;
         };
+    }
+
+    /// <summary>
+    /// 窗口隐藏到托盘时释放非必要 UI 缓存并在后台执行柔和 GC，加速 RCW/原生对象回收；
+    /// 不阻塞 UI 线程，不影响任何 Core 后台单例服务（自动上传、自动化代理、LCU 监听）。
+    /// </summary>
+    internal static void TrimUiMemoryOnHide()
+    {
+        Controls.LcuImage.ClearCache();
+        _ = Task.Run(() => GC.Collect(2, GCCollectionMode.Optimized, blocking: false));
     }
 
     /// <summary>恢复隐藏或透明的主窗口并激活到前台。</summary>
