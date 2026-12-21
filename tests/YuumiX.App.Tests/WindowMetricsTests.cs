@@ -19,12 +19,12 @@ public sealed class WindowMetricsTests
     }
 
     [Theory]
-    [InlineData("Auto", 1200, 910)]
-    [InlineData("100", 1200, 910)]
-    [InlineData("125", 1500, 1138)]
-    [InlineData("150", 1800, 1365)]
-    [InlineData(null, 1200, 910)]
-    [InlineData("", 1200, 910)]
+    [InlineData("Auto", 1280, 910)]
+    [InlineData("100", 1280, 910)]
+    [InlineData("125", 1600, 1138)]
+    [InlineData("150", 1920, 1365)]
+    [InlineData(null, 1280, 910)]
+    [InlineData("", 1280, 910)]
     public void CalculateWindowSize_FromString_ReturnsExpectedDimensions(string? dpiScale, int expectedWidth, int expectedHeight)
     {
         var (width, height) = WindowMetrics.CalculateWindowSize(dpiScale);
@@ -36,7 +36,7 @@ public sealed class WindowMetricsTests
     public void CalculateWindowSize_FromDoubleFactor_ReturnsRoundedDimensions()
     {
         var (width, height) = WindowMetrics.CalculateWindowSize(1.25);
-        Assert.Equal(1500, width);
+        Assert.Equal(1600, width);
         Assert.Equal(1138, height);
     }
 

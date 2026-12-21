@@ -8,8 +8,8 @@ using Microsoft.UI.Windowing;
 /// </summary>
 public static class WindowMetrics
 {
-    /// <summary>基础窗口内容宽度（DIP，100% 缩放下尺寸）。</summary>
-    public const double BaseWidth = 1200;
+    /// <summary>基础窗口内容宽度（DIP，100% 缩放下尺寸；预留 210 DIP 展开侧栏后可完整容纳生涯页与常规战绩查询页）。</summary>
+    public const double BaseWidth = 1280;
 
     /// <summary>基础窗口内容高度（DIP，100% 缩放下尺寸）。</summary>
     public const double BaseHeight = 910;
