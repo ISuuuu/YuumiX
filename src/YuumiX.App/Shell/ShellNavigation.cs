@@ -27,6 +27,18 @@ using static Microsoft.UI.Reactor.Factories;
 namespace YuumiX.App.Shell;
 
 /// <summary>
+/// 侧边栏「修复无限加载」动作的并发防重入状态。
+/// </summary>
+internal sealed class ReconnectActionState
+{
+    private int _inFlight;
+
+    internal bool TryBegin() => Interlocked.CompareExchange(ref _inFlight, 1, 0) == 0;
+
+    internal void End() => Interlocked.Exchange(ref _inFlight, 0);
+}
+
+/// <summary>
 /// 侧边栏开合与自适应显示模式状态机，将「当前视觉开合态」与「用户宽窗常驻偏好」解耦。
 /// 纯决策方法不依赖 <see cref="NavigationView"/> 控件实例，供单元测试直接覆盖。
 /// </summary>
@@ -400,8 +412,12 @@ internal static class ShellNavigation
     internal static void HandleActionTag(
         string? tag,
         bool isClientConnected,
+        ILcuTransport? transport,
+        I18nService i18n,
         ToastQueue toastQueue,
-        Action<bool> setShowNotice)
+        Action<bool> setShowNotice,
+        ReconnectActionState? reconnectState = null,
+        ILogger? logger = null)
     {
         if (tag == SidebarTags.Opgg)
         {
@@ -419,15 +435,13 @@ internal static class ShellNavigation
 
         if (tag == SidebarTags.Reconnect)
         {
-            if (!isClientConnected)
+            if (!isClientConnected || transport is null)
             {
                 toastQueue.Error("请先连接客户端");
                 return;
             }
 
-            // 旧版的「修复无限加载」是手动重连动作；新项目目前只有自动重连代理，
-            // 入口先预留在这里，点击给出明确反馈而不是静默无响应。
-            toastQueue.Info("「修复无限加载」待迁移：当前仅支持自动重连");
+            _ = FixInfiniteLoadingAsync(transport, i18n, toastQueue, reconnectState, logger);
             return;
         }
 
@@ -436,6 +450,68 @@ internal static class ShellNavigation
             // 旧版行为（App.vue navigate('notice')）：不切换页面，只弹出右下角公告弹窗。
             // threadSafe：自动关闭计时器在后台线程触发 OnClose（ADR-07）。
             setShowNotice(true);
+        }
+    }
+
+    /// <summary>
+    /// 修复无限加载：参考 Seraphine（<c>connector.playAgain()</c>）调用
+    /// <c>POST /lol-lobby/v2/play-again</c> 尝试将客户端拉回大厅。
+    /// </summary>
+    internal static async Task FixInfiniteLoadingAsync(
+        ILcuTransport? transport,
+        I18nService i18n,
+        ToastQueue toastQueue,
+        ReconnectActionState? reconnectState = null,
+        ILogger? logger = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (transport is null)
+        {
+            toastQueue.Error("请先连接客户端");
+            return;
+        }
+
+        if (reconnectState is not null && !reconnectState.TryBegin())
+        {
+            return;
+        }
+
+        try
+        {
+            var response = await transport
+                .SendAsync(LcuRequest.Post("/lol-lobby/v2/play-again", "{}"), cancellationToken)
+                .ConfigureAwait(false);
+
+            if (response.IsSuccess)
+            {
+                logger?.LogInformation("修复无限加载: 已发送返回大厅指令 (HTTP {Status})", response.StatusCode);
+                toastQueue.Success(i18n.T("nav.reconnectSuccess", "已发送返回大厅指令"));
+            }
+            else
+            {
+                logger?.LogWarning(
+                    "修复无限加载失败: HTTP {Status} {Body}",
+                    response.StatusCode,
+                    response.Body);
+                toastQueue.Error(
+                    i18n.T("nav.reconnectFailed", "修复无限加载失败 (HTTP {status})")
+                        .Replace("{status}", response.StatusCode.ToString()));
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // 调用方主动取消，静默结束
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "修复无限加载请求异常");
+            toastQueue.Error(
+                i18n.T("nav.reconnectError", "修复无限加载失败: {error}")
+                    .Replace("{error}", ex.Message));
+        }
+        finally
+        {
+            reconnectState?.End();
         }
     }
 

@@ -71,7 +71,7 @@ public static class SidebarTags
     /// <summary>OP.GG：打开独立窗口（沿用原实现，不属于主导航）。</summary>
     public const string Opgg = "Opgg";
 
-    /// <summary>修复无限加载：手动重连客户端。新项目暂无手动入口，先预留位置。</summary>
+    /// <summary>修复无限加载：参考 Seraphine 调用 POST /lol-lobby/v2/play-again 强制返回大厅。</summary>
     public const string Reconnect = "Reconnect";
 
     /// <summary>公告：显示右下角公告弹窗（对应旧版 navigate('notice') → noticeVisible = true）。</summary>

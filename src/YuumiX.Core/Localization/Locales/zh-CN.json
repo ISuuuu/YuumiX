@@ -7,6 +7,9 @@
     "tft": "云顶之弈",
     "tools": "其他功能",
     "reconnect": "修复无限加载",
+    "reconnectSuccess": "已发送返回大厅指令",
+    "reconnectFailed": "修复无限加载失败 (HTTP {status})",
+    "reconnectError": "修复无限加载失败: {error}",
     "notice": "公告",
     "settings": "设置",
     "opgg": "OP.GG",
@@ -26,6 +29,8 @@
     "gameInfoDesc": "选人与对局中实时看板",
     "opggDesc": "英雄出装、符文与克制排行",
     "toolsDesc": "自动接受、自动选人与实用工具",
+    "aramDataTitle": "海克斯出装",
+    "aramDataDesc": "海克斯大乱斗强化与出装推荐",
     "unranked": "未定级"
   },
   "noticePage": {

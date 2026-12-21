@@ -82,6 +82,8 @@ public sealed class AppShell : Component
         // 因此直接持有实例——既作为 Provide 的值，也供本组件提示使用。
         var toastQueueRef = UseRef<ToastQueue?>(null);
         var toastQueue = toastQueueRef.Current ??= new ToastQueue();
+        var reconnectStateRef = UseRef<ReconnectActionState?>(null);
+        var reconnectState = reconnectStateRef.Current ??= new ReconnectActionState();
         // 公告弹窗可见性：侧边栏「公告」动作项触发显示；关闭由弹窗自身（手动 × 或 8s 自动）回调。
         var (noticeVisible, setShowNotice) = UseState(false, threadSafe: true);
 
@@ -291,7 +293,15 @@ public sealed class AppShell : Component
                         paneOpen ? PaneOpenWidth : PaneCompactWidth,
                         () => nav.Navigate(new AppRoute.CareerRoute()))))
                 .HorizontalAlignment(HorizontalAlignment.Stretch),
-            OnItemInvoked = tag => ShellNavigation.HandleActionTag(tag, isClientConnected, toastQueue, setShowNotice),
+            OnItemInvoked = tag => ShellNavigation.HandleActionTag(
+                tag,
+                isClientConnected,
+                lcu.Transport,
+                i18n,
+                toastQueue,
+                setShowNotice,
+                reconnectState,
+                shellLogger),
             OnSelectedTagChanged = tag => ShellNavigation.HandleSelectedTagChanged(tag, nav.CurrentRoute, route => nav.Navigate(route)),
         };
 

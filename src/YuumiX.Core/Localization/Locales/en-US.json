@@ -7,6 +7,9 @@
     "tft": "Teamfight Tactics",
     "tools": "Tools",
     "reconnect": "Fix Load Loop",
+    "reconnectSuccess": "Back-to-lobby command sent",
+    "reconnectFailed": "Failed to fix load loop (HTTP {status})",
+    "reconnectError": "Failed to fix load loop: {error}",
     "notice": "Notice",
     "settings": "Settings",
     "opgg": "OP.GG",
@@ -26,6 +29,8 @@
     "gameInfoDesc": "Real-time dashboard for champ select and in-game",
     "opggDesc": "Builds, runes, and tier lists from OP.GG",
     "toolsDesc": "Auto accept, auto pick/ban, and utilities",
+    "aramDataTitle": "Hextech Builds",
+    "aramDataDesc": "Augments and builds for Hextech ARAM",
     "unranked": "Unranked"
   },
   "noticePage": {

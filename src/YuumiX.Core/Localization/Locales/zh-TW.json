@@ -7,6 +7,9 @@
     "tft": "聯盟戰棋",
     "tools": "其他功能",
     "reconnect": "修復無限加載",
+    "reconnectSuccess": "已發送返回大廳指令",
+    "reconnectFailed": "修復無限加載失敗 (HTTP {status})",
+    "reconnectError": "修復無限加載失敗: {error}",
     "notice": "公告",
     "settings": "設置",
     "opgg": "OP.GG",
@@ -26,6 +29,8 @@
     "gameInfoDesc": "選人與對局中即時看板",
     "opggDesc": "英雄出裝、符文與克制排行",
     "toolsDesc": "自動接受、自動選人與實用工具",
+    "aramDataTitle": "海克斯出裝",
+    "aramDataDesc": "海克斯大亂鬥強化與出裝推薦",
     "unranked": "未定級"
   },
   "noticePage": {
