@@ -24,6 +24,8 @@
 ~/.nuget/packages/microsoft.ui.reactor/0.1.0-preview.18/agentkit/plugins/reactor/skills/
 ```
 
+> 若当前环境 NuGet 包内未携带 `agentkit/plugins/reactor/skills/`，则改查下方同版本用户级副本 `~/.workbuddy/skills/reactor/skills/reactor.api.txt`（镜像 `~/.agent/skills/reactor/skills/`）。
+
 | 要查什么                                       | 读哪个文件                               |
 | ---------------------------------------------- | ---------------------------------------- |
 | 工厂 / 修饰符 / Hook 签名是否存在、诊断 ID     | `reactor-dsl/references/reactor.api.txt` |
@@ -76,7 +78,7 @@ dotnet build src/YuumiX.App/YuumiX.App.csproj -p:Platform=x64 --no-incremental  
 dotnet test tests/YuumiX.SourceScan.Tests/YuumiX.SourceScan.Tests.csproj -p:Platform=x64 # 模式级规则必须全绿
 ```
 
-> 以上两条是**主门禁**，已落地为构建期 / 测试期自动拦截：
+> 以上三条是**主门禁**，已落地为构建期 / 测试期自动拦截：
 >
 > - 符号级：`Microsoft.CodeAnalysis.BannedApiAnalyzers` + `src/YuumiX.App/BannedSymbols.txt`
 >   （禁 `ScrollView`、`FontWeights`、`ContentDialog.ShowAsync`、`SyncWinUiAccentResources`），
@@ -87,7 +89,7 @@ dotnet test tests/YuumiX.SourceScan.Tests/YuumiX.SourceScan.Tests.csproj -p:Plat
 > - SignalR 语义门禁：同一测试项目的 `SignalRPayloadTests` 扫描 App/Core 实际调用，核对源生成载荷元数据（§12.7），不使用 UI 存量白名单。
 > - 暂无自动门禁、靠评审把关：空 catch（§10）、`.CornerRadius(数字)` 字面量（§3）。
 
-以下六条 grep 是**兜底自检**（主门禁失效或换环境时跑），应保持为 0：
+以下七条 grep 是**兜底自检**（主门禁失效或换环境时跑），应保持为 0：
 
 ```bash
 grep -rn "FontSize([0-9]" --include=*.cs src/YuumiX.App | wc -l          # 目标 0
@@ -111,9 +113,9 @@ grep -rn "ScrollView(" --include=*.cs src/YuumiX.App | wc -l             # 目�
 | -------------------------- | -------------------------------- |
 | 角标、时间戳、次要说明     | `Caption(x)`（12 / Regular）     |
 | 正文、列表主文本、表头     | `Body(x)`（14 / Regular）        |
-| 卡片标题、强调标签         | `BodyStrong(x)`（14 / SemiBold） |
-| 强调正文                   | `BodyLarge(x)`（18 / Regular）   |
-| 分组标题、二级标题         | `Subtitle(x)`（20 / SemiBold）   |
+| 卡片标题、强调标签、设置/工具卡片流分组小标题（须加 Level2） | `BodyStrong(x)`（14 / SemiBold） |
+| 强调正文                                                      | `BodyLarge(x)`（18 / Regular）   |
+| 大分区标题、仪表盘二级标题（须加 Level2）                      | `Subtitle(x)`（20 / SemiBold）   |
 | 页面标题、对话框标题       | `Title(x)`（28 / SemiBold）      |
 | 首屏主标题（每页最多一个） | `TitleLarge(x)`（40 / SemiBold） |
 
@@ -219,6 +221,9 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 - 卡片状态用强类型枚举（`SettingStatus`），**禁止**从显示文案反推（`statusText != "未启用"` 这类写法一律不通过评审）。
 - 分组标题必须 `Subtitle(title).HeadingLevel(AutomationHeadingLevel.Level2)`，禁止用 `TextBlock` + 字号模拟。设置页卡片分组小标题允许使用 `BodyStrong(title).HeadingLevel(AutomationHeadingLevel.Level2)`（对齐 Win11 原生设置与 Tailscale 的视觉层级，仍走语义排版工厂与 Level2 无障碍大纲，严禁裸字号）。
 - **`SettingsExpander.Items` 内部子项必须为 `SettingsCard`**：CommunityToolkit 的 `SettingsExpanderItemStyleSelector` 返回固定 `TargetType = typeof(SettingsCard)` 的样式，传入非 `SettingsCard`（如裸 `VStack`）在展开实例化时会在原生 XAML 触发 `COMException 0x800F1000` 导致进程直接闪退（`0xc000027b`）。整块表单请用 `SettingsCardKit.ContentCard` 承载，多张子卡片必须拆为 `SettingsCard[]` 传入，严禁外层多包一层 `VStack`。
+- **`SettingsExpander` 展开区优先使用多张标准 `SettingsCard` 子卡片**（铺满全宽、自带原生分隔线与右缘控件对齐）；仅当确需承载整块自定义表单（如取色器、Markdown 发布说明）时才使用 `SettingsCardKit.ContentCard`，禁止把多行列表项硬塞进单块未撑满的 `ContentCard`。
+- **设置/工具类页面骨架与节奏**：采用「固定页头（`Row 0`，`Padding(24, 24, 24, 12)`）+ 满宽独立 `ScrollViewer`（`Row 1`，禁用横向滚动，`Padding(24, 8, 24, 48)`，`.IsTabStop(true)`）」，确保导航切页时页面主标题 `(X, Y)` 坐标对齐；同组 `SettingsCard` 间距 `4px`，分组标题到首卡 `8px`，分组之间 `28px`；一级设置卡配单色 `SettingsCardKit.Glyph(Icons.Xxx)`，二级子卡不配图标。
+- **原生输入控件红线**：除既有历史兼容封装（`PixelComboBox`、`CompactStepperControl`）外，**禁止再手写自绘基础输入控件或卡片壳**，其余下拉、按钮、开关、输入框、对话框一律使用 WinUI 3 / CommunityToolkit 原生控件。
 - **危险/不可逆操作不要手搓红色按钮**：WinUI 没有内置 danger 按钮样式，深色主题 `SystemFillColorCriticalBrush` 是浅粉色、压白字几乎不可读。用普通按钮 + `ContentDialog` 二次确认；确需红色时前景色必须按主题分别取值，禁止写死 hex。
 
 ---
