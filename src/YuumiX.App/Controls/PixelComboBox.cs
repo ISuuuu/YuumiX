@@ -234,6 +234,7 @@ public sealed class PixelComboTrigger : Component<PixelComboTriggerProps>
             [GridSize.Auto],
             [
                 Body(current)
+                    .TextWrapping(TextWrapping.NoWrap)
                     .TextTrimming(TextTrimming.CharacterEllipsis)
                     .VAlign(VerticalAlignment.Center)
                     .Grid(row: 0, column: 0),

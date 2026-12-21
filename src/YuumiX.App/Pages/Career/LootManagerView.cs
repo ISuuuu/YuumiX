@@ -360,7 +360,7 @@ internal static class LootManagerView
                 PixelComboBox.Render(ValueTypeFilters, valueTypeIndex, idx => onValueTypeChanged?.Invoke(idx), automationName: "价值基准", width: 110, isEnabled: controlsEnabled)),
             HStack(6,
                 Caption("价值").Foreground(Theme.SecondaryText).VAlign(VerticalAlignment.Center),
-                PixelComboBox.Render(OperatorFilters, operatorIndex, idx => onOperatorChanged?.Invoke(idx), automationName: "价值运算符", width: 125, isEnabled: controlsEnabled),
+                PixelComboBox.Render(OperatorFilters, operatorIndex, idx => onOperatorChanged?.Invoke(idx), automationName: "价值运算符", width: 156, isEnabled: controlsEnabled),
                 TextBox(valueThreshold, text => onValueThresholdChanged?.Invoke(text), "不限").Width(80).Height(30).IsEnabled(controlsEnabled).AutomationName("价值阈值")))
             .VAlign(VerticalAlignment.Center);
 
