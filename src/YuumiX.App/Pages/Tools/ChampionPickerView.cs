@@ -190,6 +190,145 @@ internal static class ChampionPickerView
     }
 
     /// <summary>
+    /// 单选英雄选择器（用于生涯背景等单英雄选择场景，与多选模式共享搜索与虚拟化网格）。
+    /// 收起时仅显示当前英雄触发条，展开后可按名称/称号/拼音/别称筛选并点击切换。
+    /// </summary>
+    public static Element RenderSinglePicker(
+        IReadOnlyList<ChampionSummaryItem> allChampions,
+        int selectedId,
+        bool isOpen,
+        Action<bool> onOpenChanged,
+        Action<int> onSelectChampion,
+        string searchQuery,
+        Action<string> onSearchQueryChanged,
+        bool isLoading,
+        bool isEnabled = true)
+    {
+        var i18n = Composition.AppHost.Services?.I18n;
+        var isEn = i18n?.CurrentLanguage == YuumiX.Core.Localization.SupportedLanguages.EnUs;
+        var selectedChamp = allChampions.FirstOrDefault(c => c.Id == selectedId);
+        string champName = selectedChamp?.Name ?? $"ID: {selectedId}";
+        string champTitle = selectedChamp?.Title ?? (isLoading ? (isEn ? "Loading champions..." : "正在加载英雄库...") : (isEn ? "Champion" : "英雄"));
+        string iconPath = selectedChamp?.IconPath ?? $"/lol-game-data/assets/v1/champion-icons/{selectedId}.png";
+
+        Element triggerRow = Border(
+            Grid(
+                [GridSize.Auto, GridSize.Star(), GridSize.Auto],
+                [GridSize.Auto],
+                [
+                    Component<LcuImage, LcuImageProps>(new LcuImageProps(iconPath, Size: 36, CornerRadius: YuumiTheme.ControlRadius))
+                        .VAlign(VerticalAlignment.Center)
+                        .Grid(row: 0, column: 0),
+                    VStack(2,
+                        BodyStrong(champName),
+                        Caption(champTitle).Foreground(Theme.SecondaryText))
+                        .VAlign(VerticalAlignment.Center)
+                        .Margin(new Thickness(12, 0, 12, 0))
+                        .Grid(row: 0, column: 1),
+                    Button(
+                        isOpen ? (isEn ? "Collapse" : "收起") : (isEn ? "Change Champion" : "更换英雄"),
+                        () => onOpenChanged(!isOpen))
+                        .IsEnabled(isEnabled)
+                        .AutomationName(isOpen ? "收起英雄选择器" : "更换背景英雄")
+                        .VAlign(VerticalAlignment.Center)
+                        .Grid(row: 0, column: 2),
+                ]))
+            .Padding(12, 8)
+            .CornerRadius(YuumiTheme.OverlayRadius)
+            .Background(Theme.Ref("LayerFillColorDefaultBrush"))
+            .WithBorder(Theme.CardStroke, 1);
+
+        if (!isOpen)
+        {
+            return triggerRow;
+        }
+
+        var aliasProvider = Composition.AppHost.CurrentServices?.Services.GetService(typeof(IChampionAliasProvider)) as IChampionAliasProvider;
+        var filtered = allChampions.Where(c => ChampionSearch.Matches(c, searchQuery, aliasProvider)).ToList();
+        bool isSearching = !string.IsNullOrWhiteSpace(searchQuery);
+
+        var countText = isSearching
+            ? (isEn ? $"{filtered.Count} / {allChampions.Count} matched" : $"匹配 {filtered.Count} / 共 {allChampions.Count} 位英雄")
+            : (isEn ? $"{allChampions.Count} champions" : $"共 {allChampions.Count} 位英雄");
+
+        Element searchBar = Grid(
+            [GridSize.Star(), GridSize.Auto],
+            [GridSize.Auto],
+            [
+                TextBox(searchQuery, onSearchQueryChanged, i18n?.T("tools.searchChampPlaceholder", "搜索英雄名称、称号、拼音或别称...") ?? "搜索英雄名称、称号、拼音或别称...")
+                    .IsEnabled(isEnabled)
+                    .AutomationName("背景英雄库搜索")
+                    .Grid(row: 0, column: 0),
+                Caption(isLoading ? (i18n?.T("tools.loadingChamps", "正在加载英雄库...") ?? "正在加载英雄库...") : countText)
+                    .Foreground(Theme.SecondaryText)
+                    .VAlign(VerticalAlignment.Center)
+                    .Margin(new Thickness(12, 0, 0, 0))
+                    .Grid(row: 0, column: 1),
+            ])
+            .Margin(new Thickness(0, 8, 0, 8));
+
+        Element pickerBody;
+        if (isLoading && allChampions.Count == 0)
+        {
+            pickerBody = Caption(isEn ? "Fetching champion data from client, please wait..." : "正在从客户端拉取英雄数据，请稍候...")
+                .Foreground(Theme.SecondaryText)
+                .Margin(new Thickness(0, 12, 0, 12));
+        }
+        else if (filtered.Count == 0)
+        {
+            string emptyText = !isSearching
+                ? (isEn ? "Champion library is empty." : "英雄库暂无可选英雄。")
+                : (isEn
+                    ? $"No champion matches \"{searchQuery.Trim()}\". Try name, title, pinyin or a nickname."
+                    : $"没有匹配「{searchQuery.Trim()}」的英雄，可试名称、称号、拼音或常见别称。");
+            pickerBody = Caption(emptyText)
+                .Foreground(Theme.SecondaryText)
+                .Margin(new Thickness(0, 12, 0, 12));
+        }
+        else
+        {
+            var tileLayout = new UniformGridLayout
+            {
+                Orientation = Orientation.Horizontal,
+                MaximumRowsOrColumns = 5,
+                MinItemWidth = 130,
+                MinItemHeight = 44,
+                MinRowSpacing = 4,
+                MinColumnSpacing = 4,
+                ItemsStretch = UniformGridLayoutItemsStretch.None,
+                ItemsJustification = UniformGridLayoutItemsJustification.Start,
+            };
+
+            var grid = ItemsRepeater(
+                filtered,
+                champ => champ.Id.ToString(),
+                (champ, _) => ChampionTile(champ, champ.Id == selectedId, onSelectChampion))
+                with
+            { Layout = tileLayout };
+
+            pickerBody = (ScrollViewer(grid) with
+            {
+                HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+            })
+            .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+            .IsTabStop(true)
+            .Height(180);
+        }
+
+        Element dropdownPanel = Border(
+            VStack(0,
+                searchBar,
+                pickerBody))
+            .Padding(12, 8)
+            .CornerRadius(YuumiTheme.OverlayRadius)
+            .Background(Theme.CardBackground)
+            .WithBorder(Theme.CardStroke, 1)
+            .Margin(new Thickness(0, 8, 0, 0));
+
+        return VStack(0, triggerRow, dropdownPanel);
+    }
+
+    /// <summary>
     /// 英雄格子。抽成独立方法是因为它现在由 <c>ItemsRepeater</c> 的 viewBuilder 逐项调用：
     /// 滚动复用时会用新英雄重新调一次，所以这里必须是纯函数（不能捕获循环变量、不能有外部可变状态）。
     /// 尺寸与间距交给 <see cref="UniformGridLayout"/>，格子本身不再写 Margin。

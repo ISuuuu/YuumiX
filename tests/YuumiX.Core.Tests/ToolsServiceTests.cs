@@ -259,6 +259,84 @@ public sealed class ToolsServiceTests
     }
 
     [Fact]
+    public async Task GetChampionSkinsAsync_NormalizesDefaultSkinName()
+    {
+        var transport = new MockTransport
+        {
+            Handler = req =>
+            {
+                if (req.Path == "/lol-game-data/assets/v1/champions/157.json")
+                {
+                    return new LcuResponse(200, """
+                    {
+                      "skins": [
+                        { "id": 157000, "name": "default" },
+                        { "id": 157003, "name": "腥红之月 亚索", "loadScreenPath": "/load/157003.jpg" }
+                      ]
+                    }
+                    """);
+                }
+                return new LcuResponse(404, "{}");
+            }
+        };
+
+        var service = new ToolsService(() => transport, new MockSgpService());
+        var skins = await service.GetChampionSkinsAsync(157);
+
+        Assert.Equal(2, skins.Count);
+        Assert.Equal("默认皮肤", skins[0].Name);
+        Assert.Equal("/lol-game-data/assets/v1/champion-loadscreens/157/157000.jpg", skins[0].LoadScreenPath);
+        Assert.True(skins[0].IsBase);
+        Assert.Equal("腥红之月 亚索", skins[1].Name);
+        Assert.False(skins[1].IsBase);
+    }
+
+    [Theory]
+    [InlineData("{\"lol\":{\"backgroundSkinId\":157003}}", 157003)]
+    [InlineData("{\"lol\":{\"backgroundSkinId\":\"157004\"}}", 157004)]
+    [InlineData("{\"lol\":{}}", null)]
+    [InlineData("{}", null)]
+    public async Task GetCurrentProfileBackgroundAsync_ParsesNumberStringOrMissing(string body, int? expected)
+    {
+        var transport = new MockTransport
+        {
+            Handler = req =>
+                req.Path == "/lol-chat/v1/me"
+                    ? new LcuResponse(200, body)
+                    : new LcuResponse(404, "{}")
+        };
+
+        var service = new ToolsService(() => transport, new MockSgpService());
+        var actual = await service.GetCurrentProfileBackgroundAsync();
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public async Task SetProfileBackgroundAsync_SendsKeyValuePayload()
+    {
+        LcuRequest? captured = null;
+        var transport = new MockTransport
+        {
+            Handler = req =>
+            {
+                captured = req;
+                return new LcuResponse(200, "{}");
+            }
+        };
+
+        var service = new ToolsService(() => transport, new MockSgpService());
+        await service.SetProfileBackgroundAsync(157003);
+
+        Assert.NotNull(captured);
+        Assert.Equal(HttpMethod.Post, captured!.Method);
+        Assert.Equal("/lol-summoner/v1/current-summoner/summoner-profile", captured.Path);
+        using var doc = System.Text.Json.JsonDocument.Parse(captured.JsonBody!);
+        Assert.Equal("backgroundSkinId", doc.RootElement.GetProperty("key").GetString());
+        Assert.Equal(157003, doc.RootElement.GetProperty("value").GetInt32());
+    }
+
+    [Fact]
     public async Task DodgeChampSelectAsync_ThrowsIfNotInChampSelect()
     {
         var transport = new MockTransport

@@ -320,7 +320,10 @@ public sealed class ToolsService : IToolsService
         foreach (var s in skinsElem.EnumerateArray())
         {
             int id = s.GetProperty("id").GetInt32();
-            string skinName = s.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "";
+            string rawName = s.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "";
+            string skinName = string.Equals(rawName, "default", StringComparison.OrdinalIgnoreCase)
+                ? "默认皮肤"
+                : rawName;
             string loadScreenPath = s.TryGetProperty("loadScreenPath", out var lsp) && !string.IsNullOrWhiteSpace(lsp.GetString())
                 ? lsp.GetString()!
                 : $"/lol-game-data/assets/v1/champion-loadscreens/{championId}/{id}.jpg";
@@ -342,10 +345,44 @@ public sealed class ToolsService : IToolsService
     }
 
     /// <inheritdoc />
+    public async Task<int?> GetCurrentProfileBackgroundAsync(CancellationToken cancellationToken = default)
+    {
+        var transport = GetRequiredTransport();
+        var resp = await transport.SendAsync(
+            LcuRequest.Get("/lol-chat/v1/me"),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!resp.IsSuccess)
+        {
+            throw new InvalidOperationException($"读取当前生涯背景失败 (HTTP {resp.StatusCode})");
+        }
+
+        using var doc = JsonDocument.Parse(resp.Body);
+        if (!doc.RootElement.TryGetProperty("lol", out var lolElem)
+            || lolElem.ValueKind != JsonValueKind.Object
+            || !lolElem.TryGetProperty("backgroundSkinId", out var bgElem))
+        {
+            return null;
+        }
+
+        return bgElem.ValueKind switch
+        {
+            JsonValueKind.Number when bgElem.TryGetInt32(out var num) => num,
+            JsonValueKind.String when int.TryParse(bgElem.GetString(), out var parsed) => parsed,
+            _ => null,
+        };
+    }
+
+    /// <inheritdoc />
     public async Task SetProfileBackgroundAsync(int skinId, CancellationToken cancellationToken = default)
     {
         var transport = GetRequiredTransport();
-        var body = new JsonObject { ["backgroundSkinId"] = skinId }.ToJsonString();
+        // LCU summoner-profile 端点要求 key/value 键值对格式，直接传 backgroundSkinId 字段会被客户端忽略或拒绝。
+        var body = new JsonObject
+        {
+            ["key"] = "backgroundSkinId",
+            ["value"] = skinId,
+        }.ToJsonString();
         var resp = await transport.SendAsync(
             LcuRequest.Post("/lol-summoner/v1/current-summoner/summoner-profile", body),
             cancellationToken).ConfigureAwait(false);

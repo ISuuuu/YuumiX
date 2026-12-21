@@ -10,8 +10,8 @@ using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Controls;
 
-/// <summary>图标组件入参。<see cref="Size"/> 为 DIP 边长（正方形图标）。</summary>
-public sealed record LcuImageProps(string AssetPath, double Size = 40, double CornerRadius = 4);
+/// <summary>图标组件入参。<see cref="Size"/> 为 DIP 边长（正方形图标），<see cref="Stretch"/> 为空时保持默认等比缩放。</summary>
+public sealed record LcuImageProps(string AssetPath, double Size = 40, double CornerRadius = 4, string? Stretch = null);
 
 /// <summary>
 /// 统一的 LCU 资源图片组件（ADR-01 / ADR-11）。
@@ -131,11 +131,16 @@ public sealed class LcuImage : Component<LcuImageProps>
         // （与 LcuOfflineState.LogoSource 同一做法）。
         BitmapImage source = GetImageSource(uri, Props.Size);
 
-        Element img = Image(uri)
+        Element img = (Image(uri)
             .Width(Props.Size)
             .Height(Props.Size)
             .AutomationName($"图标：{Props.AssetPath}")
-            .Set(image => image.Source = source);
+            .Set(image => image.Source = source));
+
+        if (!string.IsNullOrEmpty(Props.Stretch) && img is ImageElement imageElement)
+        {
+            img = imageElement with { Stretch = Props.Stretch };
+        }
 
         if (Props.CornerRadius > 0)
         {

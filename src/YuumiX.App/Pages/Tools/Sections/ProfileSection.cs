@@ -8,15 +8,22 @@ using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools.Sections;
 
-/// <summary>个性签名与皮肤 ID 的输入草稿。</summary>
-internal sealed record ProfileDraftUi(string Signature, string SkinId);
+/// <summary>个性签名输入草稿。</summary>
+internal sealed record ProfileDraftUi(string Signature);
 
-/// <summary>生涯背景皮肤选择器状态（英雄输入、皮肤列表与选中项、加载中）。</summary>
+/// <summary>生涯背景皮肤选择器状态（1:1 对齐 Yuumi 工具箱 bg_* 状态：选择/预览/确认/回读分离）。</summary>
 internal sealed record ProfileBgUi(
-    string ChampInput,
+    int SelectedChampionId,
+    bool ChampPickerOpen,
+    string ChampSearchQuery,
+    bool SkinModalOpen,
     IReadOnlyList<ChampionSkinItem> Skins,
-    int SkinIndex,
-    bool Loading);
+    int PreviewIndex,
+    int? CurrentSkinId,
+    bool Loading,
+    string? LoadError,
+    string? ApplyError,
+    bool Applying);
 
 /// <summary>段位伪装的三个下拉选择。</summary>
 internal sealed record SpoofUi(int QueueIndex, int TierIndex, int DivisionIndex);
@@ -64,6 +71,9 @@ internal static class ProfileSection
         BadgeUi badge,
         Action<BadgeUi> setBadge,
         IReadOnlyList<ChampionSummaryItem> champions,
+        bool championsLoading,
+        Action<int> onLoadBgSkins,
+        Action<int> onApplyBgSkin,
         IReadOnlyList<ChallengeItem> challenges,
         bool challengesLoading,
         Action onReloadChallenges)
@@ -142,91 +152,74 @@ internal static class ProfileSection
             clickToExpand,
             SettingsStatus.Custom,
             SettingsCardKit.ContentCard(
-                VStack(12,
-                    Caption(i18n.T("tools.browseSkinsDesc", "浏览英雄皮肤并预览应用，或直接输入皮肤 ID："))
-                        .Foreground(Theme.SecondaryText),
-                    SkinPickerView.Render(
-                        bg.ChampInput,
-                        v => setBg(bg with { ChampInput = v }),
-                        bg.Loading,
-                        bg.Skins,
-                        bg.SkinIndex,
-                        idx => setBg(bg with { SkinIndex = idx }),
-                        async skinId =>
+                SkinPickerView.Render(
+                    bg,
+                    champions,
+                    championsLoading,
+                    ui.IsLcuConnected,
+                    onChampPickerOpenChanged: open => setBg(bg with { ChampPickerOpen = open }),
+                    onChampSearchChanged: query => setBg(bg with { ChampSearchQuery = query }),
+                    onSelectChampion: champId =>
+                    {
+                        setBg(bg with
                         {
-                            try
-                            {
-                                await ui.Tools.SetProfileBackgroundAsync(skinId);
-                                ui.Toast.Success($"已成功将生涯背景设置为皮肤 [{skinId}]");
-                            }
-                            catch (Exception ex)
-                            {
-                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"设置背景失败: {ex.Message}");
-                            }
-                        },
-                        async () =>
+                            SelectedChampionId = champId,
+                            ChampPickerOpen = false,
+                            ChampSearchQuery = string.Empty,
+                            SkinModalOpen = false,
+                            ApplyError = null,
+                        });
+                        onLoadBgSkins(champId);
+                    },
+                    onOpenModal: () =>
+                    {
+                        if (bg.Skins.Count == 0 && !bg.Loading)
                         {
-                            var text = bg.ChampInput.Trim();
-                            int champId = 0;
-                            if (!int.TryParse(text, out champId))
+                            onLoadBgSkins(bg.SelectedChampionId);
+                        }
+                        setBg(bg with { SkinModalOpen = true, ApplyError = null });
+                    },
+                    onCancelModal: () =>
+                    {
+                        int restoredIdx = bg.PreviewIndex;
+                        if (bg.CurrentSkinId is int curId)
+                        {
+                            for (int i = 0; i < bg.Skins.Count; i++)
                             {
-                                var matched = champions.FirstOrDefault(c =>
-                                    c.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
-                                    || c.Alias.Contains(text, StringComparison.OrdinalIgnoreCase)
-                                    || c.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
-                                if (matched is not null)
+                                if (bg.Skins[i].Id == curId)
                                 {
-                                    champId = matched.Id;
+                                    restoredIdx = i;
+                                    break;
                                 }
                             }
-
-                            if (champId <= 0)
-                            {
-                                ui.Toast.Error("未匹配到英雄，请输入有效英雄名称（如「安妮」）或数字 ID");
-                                return;
-                            }
-                            setBg(bg with { Loading = true });
-                            try
-                            {
-                                var skins = await ui.Tools.GetChampionSkinsAsync(champId);
-                                setBg(bg with { Skins = skins, SkinIndex = 0, Loading = false });
-                                ui.Toast.Success($"获取到 {skins.Count} 款皮肤");
-                            }
-                            catch (Exception ex)
-                            {
-                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"获取皮肤列表失败: {ex.Message}");
-                                setBg(bg with { Loading = false });
-                            }
-                        },
-                        ui.Palette
-                    ),
-                    Border(Empty()).Height(1).Background(Theme.DividerStroke).Margin(new Thickness(0, 4, 0, 4)),
-                    Grid(
-                        [GridSize.Star(), GridSize.Auto],
-                        [GridSize.Auto],
-                        [
-                            TextBox(draft.SkinId, v => setDraft(draft with { SkinId = v }), i18n.T("tools.skinIdPlaceholder", "或直接输入皮肤 ID，如 1001"))
-                                .Margin(new Thickness(0, 0, 8, 0))
-                                .AutomationName("皮肤ID输入")
-                                .Grid(row: 0, column: 0),
-                            Button(i18n.T("tools.applySkinIdBtn", "直接应用皮肤 ID"), async () =>
-                            {
-                                if (!int.TryParse(draft.SkinId.Trim(), out var skinId))
-                                {
-                                    ui.Toast.Error("请输入有效的数字皮肤 ID");
-                                    return;
-                                }
-                                try
-                                {
-                                    await ui.Tools.SetProfileBackgroundAsync(skinId);
-                                    ui.Toast.Success($"已设置个人生涯背景为皮肤 [{skinId}]");
-                                }
-                                catch (Exception ex)
-                                {
-                                    ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"设置背景失败: {ex.Message}");
-                                }
-                            }).AutomationName("直接应用皮肤ID").Grid(row: 0, column: 1),
-                        ]))),
+                        }
+                        setBg(bg with
+                        {
+                            SkinModalOpen = false,
+                            PreviewIndex = restoredIdx,
+                            ApplyError = null,
+                        });
+                    },
+                    onRetryLoad: () => onLoadBgSkins(bg.SelectedChampionId),
+                    onPrevSkin: () =>
+                    {
+                        int n = bg.Skins.Count;
+                        if (n > 0)
+                        {
+                            setBg(bg with { PreviewIndex = (bg.PreviewIndex + n - 1) % n });
+                        }
+                    },
+                    onNextSkin: () =>
+                    {
+                        int n = bg.Skins.Count;
+                        if (n > 0)
+                        {
+                            setBg(bg with { PreviewIndex = (bg.PreviewIndex + 1) % n });
+                        }
+                    },
+                    onSelectPreviewIndex: idx => setBg(bg with { PreviewIndex = idx }),
+                    onConfirmApply: onApplyBgSkin
+                )),
             headerIcon: SettingsCardKit.Glyph(Icons.Picture),
             hideStatusWhenExpanded: true);
 

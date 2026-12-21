@@ -36,8 +36,8 @@ public sealed class ToolsPage : Component
     private static readonly ChampionUi InitialChampion = new(0, 0, 0, 0, string.Empty, string.Empty);
     private static readonly SpectateUi InitialSpectate = new(string.Empty, 0);
     private static readonly FriendUi InitialFriend = new([], string.Empty, 0, [], false, [], 0, 0);
-    private static readonly ProfileDraftUi InitialDraft = new(string.Empty, string.Empty);
-    private static readonly ProfileBgUi InitialBg = new("1", [], 0, false);
+    private static readonly ProfileDraftUi InitialDraft = new(string.Empty);
+    private static readonly ProfileBgUi InitialBg = new(157, false, string.Empty, false, [], 0, null, false, null, null, false);
     private static readonly SpoofUi InitialSpoof = new(0, 0, 0);
     private static readonly ConfirmUi InitialConfirm = new(false, false, false);
     private static readonly BadgeUi InitialBadge = new(string.Empty, 0, string.Empty, []);
@@ -118,12 +118,15 @@ public sealed class ToolsPage : Component
         // 避免闭包里捕获过期渲染的 friend（UseState 的 setter 没有 updater 形态）。
         var friendRef = UseRef(friend);
         friendRef.Current = friend;
+        var bgRef = UseRef(bg);
+        bgRef.Current = bg;
 
         var closeDialogsRef = UseRef<Action?>(null);
         closeDialogsRef.Current = () =>
         {
             setConfirm(InitialConfirm);
             setFriend(friendRef.Current with { ConfirmingDelete = false, PendingDeleteIds = [] });
+            setBg(bgRef.Current with { ChampPickerOpen = false, SkinModalOpen = false, ApplyError = null });
         };
         var updateConnStateRef = UseRef<Action?>(null);
         updateConnStateRef.Current = () => setConnState(lcuConnection.CurrentState);
@@ -269,6 +272,152 @@ public sealed class ToolsPage : Component
                 OnSuccess: (_, _) => toast.Success(services.I18n.T("tools.clearBorderSuccess", "已卸下生涯头像框")),
                 OnError: (ex, _) => toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : services.I18n.T("tools.clearBorderFailed", "卸下头像框失败: {error}").Replace("{error}", ex.Message))));
 
+        // ── 生涯背景（1:1 对齐 Yuumi D09）：选英雄只读皮肤与当前背景，确认才写入并回读校验
+        var bgWarmCtsRef = UseRef<CancellationTokenSource?>(null);
+        UseEffect(
+            () => () =>
+            {
+                if (bgWarmCtsRef.Current is { } cts)
+                {
+                    cts.Cancel();
+                    cts.Dispose();
+                    bgWarmCtsRef.Current = null;
+                }
+            },
+            0);
+
+        var loadBgSkins = UseMutation<int, (IReadOnlyList<ChampionSkinItem> Skins, int? CurrentSkinId)>(
+            async (championId, ct) =>
+            {
+                var skins = await toolsService.GetChampionSkinsAsync(championId, ct);
+                var currentSkinId = await toolsService.GetCurrentProfileBackgroundAsync(ct);
+                return (skins, currentSkinId);
+            },
+            new MutationOptions<int, (IReadOnlyList<ChampionSkinItem> Skins, int? CurrentSkinId)>(
+                OnOptimistic: championId =>
+                {
+                    setBg(bgRef.Current with
+                    {
+                        SelectedChampionId = championId,
+                        Loading = true,
+                        LoadError = null,
+                        ApplyError = null,
+                    });
+                },
+                OnSuccess: (result, championId) =>
+                {
+                    int previewIdx = 0;
+                    if (result.CurrentSkinId is int curId)
+                    {
+                        for (int i = 0; i < result.Skins.Count; i++)
+                        {
+                            if (result.Skins[i].Id == curId)
+                            {
+                                previewIdx = i;
+                                break;
+                            }
+                        }
+                    }
+
+                    setBg(bgRef.Current with
+                    {
+                        Skins = result.Skins,
+                        PreviewIndex = previewIdx,
+                        CurrentSkinId = result.CurrentSkinId,
+                        Loading = false,
+                        LoadError = null,
+                    });
+
+                    // 后台预热皮肤加载图，减少切换预览/缩略图时的首帧占位闪烁
+                    if (bgWarmCtsRef.Current is { } prevCts)
+                    {
+                        prevCts.Cancel();
+                        prevCts.Dispose();
+                    }
+                    var warmCts = new CancellationTokenSource();
+                    bgWarmCtsRef.Current = warmCts;
+                    var assets = services.Services.GetRequiredService<AssetService>();
+                    var skinPaths = result.Skins.Select(s => s.LoadScreenPath).ToArray();
+                    _ = WarmAssetPathsAsync(assets, skinPaths, logger, warmCts.Token);
+                },
+                OnError: (ex, _) =>
+                {
+                    var message = ex.Message.Contains("未连接") ? "请先连接客户端，无法读取皮肤列表" : ex.Message;
+                    setBg(bgRef.Current with
+                    {
+                        Skins = [],
+                        PreviewIndex = 0,
+                        Loading = false,
+                        LoadError = message,
+                    });
+                }));
+
+        var applyBgSkin = UseMutation<int, int?>(
+            async (skinId, ct) =>
+            {
+                await toolsService.SetProfileBackgroundAsync(skinId, ct);
+                return await toolsService.GetCurrentProfileBackgroundAsync(ct);
+            },
+            new MutationOptions<int, int?>(
+                OnOptimistic: _ =>
+                {
+                    setBg(bgRef.Current with { Applying = true, ApplyError = null });
+                },
+                OnSuccess: (readback, skinId) =>
+                {
+                    var cur = bgRef.Current;
+                    int nextPreviewIdx = cur.PreviewIndex;
+                    if (readback is int curId)
+                    {
+                        for (int i = 0; i < cur.Skins.Count; i++)
+                        {
+                            if (cur.Skins[i].Id == curId)
+                            {
+                                nextPreviewIdx = i;
+                                break;
+                            }
+                        }
+                    }
+
+                    setBg(cur with
+                    {
+                        CurrentSkinId = readback,
+                        PreviewIndex = nextPreviewIdx,
+                        Applying = false,
+                        ApplyError = null,
+                        SkinModalOpen = false,
+                    });
+                    toast.Success($"已应用背景皮肤 ID: {skinId}（已回读）");
+                },
+                OnError: (ex, _) =>
+                {
+                    var message = ex.Message.Contains("未连接") ? "客户端未连接，背景未写入" : ex.Message;
+                    setBg(bgRef.Current with
+                    {
+                        Applying = false,
+                        ApplyError = message,
+                    });
+                    toast.Error($"应用背景皮肤失败: {message}");
+                }));
+
+        bool profileBgExpanded = isLcuConnected && expandedKeys.Contains("profileBg");
+        var loadBgSkinsRef = UseRef(loadBgSkins);
+        loadBgSkinsRef.Current = loadBgSkins;
+        UseEffect(
+            () =>
+            {
+                if (!profileBgExpanded)
+                {
+                    return;
+                }
+                var cur = bgRef.Current;
+                if (cur.Skins.Count == 0 && !cur.Loading && string.IsNullOrEmpty(cur.LoadError))
+                {
+                    _ = loadBgSkinsRef.Current.RunAsync(cur.SelectedChampionId);
+                }
+            },
+            profileBgExpanded);
+
         UseEffect(
             () =>
             {
@@ -358,7 +507,7 @@ public sealed class ToolsPage : Component
                 // 4. 个人主页
                 ToolsVisuals.SectionGroup(
                     services.I18n.T("tools.groupProfile", "个人主页"),
-                    ProfileSection.Render(ui, draft, setDraft, bg, setBg, spoof, setSpoof, confirm, setConfirm, clearBadges.IsPending, clearBorder.IsPending, badge, setBadge, champions, challenges, challengesLoading, () => setChallengesTick(challengesTick + 1)))
+                    ProfileSection.Render(ui, draft, setDraft, bg, setBg, spoof, setSpoof, confirm, setConfirm, clearBadges.IsPending, clearBorder.IsPending, badge, setBadge, champions, championsLoading, cid => _ = loadBgSkins.RunAsync(cid), skinId => _ = applyBgSkin.RunAsync(skinId), challenges, challengesLoading, () => setChallengesTick(challengesTick + 1)))
             )
             .HAlign(HorizontalAlignment.Stretch)
             .Padding(new Thickness(24, 8, 24, 48))
@@ -416,22 +565,33 @@ public sealed class ToolsPage : Component
     /// 命中本地缓存的直接返回。目标是把「展开选人/禁用卡片」的等待从一百多次资源请求降成一次布局。
     /// 任何失败都只是少预热一张图 —— 展开时仍会走 <c>LcuImage</c> 的普通加载兜底。
     /// </summary>
-    private static async Task WarmChampionIconsAsync(
+    private static Task WarmChampionIconsAsync(
         AssetService assets,
         IReadOnlyList<ChampionSummaryItem> champions,
+        ILogger logger,
+        CancellationToken cancellationToken) =>
+        WarmAssetPathsAsync(assets, champions.Select(c => c.IconPath).ToArray(), logger, cancellationToken);
+
+    private static async Task WarmAssetPathsAsync(
+        AssetService assets,
+        IReadOnlyList<string> assetPaths,
         ILogger logger,
         CancellationToken cancellationToken)
     {
         try
         {
             await Parallel.ForEachAsync(
-                champions,
+                assetPaths,
                 new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
-                async (champion, token) =>
+                async (path, token) =>
                 {
+                    if (string.IsNullOrEmpty(path))
+                    {
+                        return;
+                    }
                     try
                     {
-                        await assets.GetCachedPathAsync(champion.IconPath, token).ConfigureAwait(false);
+                        await assets.GetCachedPathAsync(path, token).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
                     {
@@ -439,7 +599,7 @@ public sealed class ToolsPage : Component
                     }
                     catch (Exception ex)
                     {
-                        logger.LogDebug(ex, "英雄头像预热失败: {Path}", champion.IconPath);
+                        logger.LogDebug(ex, "资源预热失败: {Path}", path);
                     }
                 }).ConfigureAwait(false);
         }

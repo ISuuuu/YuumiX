@@ -14,6 +14,9 @@ public interface IToolsService
     /// <summary>从 LCU 获取指定英雄的皮肤列表。</summary>
     Task<IReadOnlyList<ChampionSkinItem>> GetChampionSkinsAsync(int championId, CancellationToken cancellationToken = default);
 
+    /// <summary>回读当前个人生涯背景皮肤 ID（来自 /lol-chat/v1/me 的 lol.backgroundSkinId）。</summary>
+    Task<int?> GetCurrentProfileBackgroundAsync(CancellationToken cancellationToken = default);
+
     /// <summary>设置个人生涯背景皮肤。</summary>
     Task SetProfileBackgroundAsync(int skinId, CancellationToken cancellationToken = default);
 
