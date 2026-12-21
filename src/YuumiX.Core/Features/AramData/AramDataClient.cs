@@ -76,11 +76,15 @@ public sealed class AramDataClient : IDisposable
         "champion-shards/index.json"
     ];
 
+    /// <summary>分片 JSON 内存缓存上限；超出后按 FIFO 淘汰旧分片（磁盘文件不受影响）。</summary>
+    internal const int MaxCachedShards = 6;
+
     private readonly string _cacheRootDir;
     private readonly ILogger<AramDataClient>? _logger;
     private readonly Func<AppConfig>? _configProvider;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private readonly ConcurrentDictionary<string, string> _shardJsonCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentQueue<string> _shardOrder = new();
     private readonly object _clientLock = new();
     private HttpClient? _httpClient;
     private bool _cachedEnableProxy;
@@ -97,6 +101,8 @@ public sealed class AramDataClient : IDisposable
         _logger = logger;
         _configProvider = configProvider;
     }
+
+    internal int CachedShardCount => _shardJsonCache.Count;
 
     /// <summary>
     /// 尝试直接从本地磁盘缓存加载已激活版本（秒开，不走网络）。
@@ -252,7 +258,15 @@ public sealed class AramDataClient : IDisposable
                 await WriteTextAtomicAsync(localShardPath, shardJson, cancellationToken).ConfigureAwait(false);
             }
 
-            _shardJsonCache[cacheKey] = shardJson;
+            if (_shardJsonCache.TryAdd(cacheKey, shardJson))
+            {
+                _shardOrder.Enqueue(cacheKey);
+                EvictOverflowShards(keepKey: cacheKey);
+            }
+            else
+            {
+                _shardJsonCache[cacheKey] = shardJson;
+            }
         }
 
         using var doc = JsonDocument.Parse(shardJson);
@@ -266,6 +280,21 @@ public sealed class AramDataClient : IDisposable
         var builds = ParseBuilds(champElem);
         var augmentStats = ParseChampionAugments(champElem, dataset.Augments);
         return new AramChampionDetail(champion, builds, augmentStats);
+    }
+
+    private void EvictOverflowShards(string keepKey)
+    {
+        int attempts = _shardOrder.Count;
+        while (_shardJsonCache.Count > MaxCachedShards && attempts-- > 0 && _shardOrder.TryDequeue(out var oldestKey))
+        {
+            if (string.Equals(oldestKey, keepKey, StringComparison.OrdinalIgnoreCase))
+            {
+                _shardOrder.Enqueue(oldestKey);
+                continue;
+            }
+
+            _shardJsonCache.TryRemove(oldestKey, out _);
+        }
     }
 
     private async Task<AramLoadedDataset> LoadDatasetFromDiskAsync(

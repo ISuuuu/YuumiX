@@ -43,7 +43,8 @@ internal static class CareerMatchesSection
         Action onRecentTeammates,
         Action<RecentTeammate> onClickTeammate,
         Action<MatchSummary> onOpenMatchInSearch,
-        string? lang = null)
+        string? lang = null,
+        Microsoft.UI.Xaml.Controls.StackLayout? listLayout = null)
     {
         // 旧版：排位表与近期看板各有 1rem（16）的下外边距。
         // 战绩卡片列表的步进是 92 = 卡片 82 + 行距 10（MatchHistoryTab.vue 的 VIRTUAL_ITEM_HEIGHT），
@@ -72,7 +73,18 @@ internal static class CareerMatchesSection
             : (i18n?.T("career.emptyQueueMatches", "该队列下没有近期对局") ?? "该队列下没有近期对局");
 
         Element list = visibleMatches.Count > 0
-            ? VStack(StackGap, visibleMatches
+            ? listLayout is not null
+                ? ItemsRepeater(
+                    visibleMatches,
+                    match => match.GameId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    (match, _) => Component<CareerMatchRow, CareerMatchRowProps>(
+                        new CareerMatchRowProps(match, catalog, palette, () => onOpenMatchInSearch(match), lang))
+                        .Margin(0, 0, 0, MatchRowGap - StackGap))
+                    with
+                {
+                    Layout = listLayout,
+                }
+                : VStack(StackGap, visibleMatches
                     .Select(match => Component<CareerMatchRow, CareerMatchRowProps>(
                         new CareerMatchRowProps(match, catalog, palette, () => onOpenMatchInSearch(match), lang))
                         .Margin(0, 0, 0, MatchRowGap - StackGap)

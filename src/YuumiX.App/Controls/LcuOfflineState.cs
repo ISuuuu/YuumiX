@@ -41,7 +41,19 @@ public static class LcuOfflineState
     /// <c>.Set()</c> 覆盖 Source（Reactor 保证 Set 在属性写入之后执行）。</para>
     /// </summary>
     private static BitmapImage LogoSource =>
-        _logoSource ??= new BitmapImage(new Uri(AppAssets.LogoUri));
+        _logoSource ??= CreateLogoSource();
+
+    private static BitmapImage CreateLogoSource()
+    {
+        // 解码尺寸必须在 UriSource 之前设置，避免 365KB 原图按全分辨率解码驻留原生内存。
+        var source = new BitmapImage
+        {
+            DecodePixelType = DecodePixelType.Logical,
+            DecodePixelWidth = 96,
+        };
+        source.UriSource = new Uri(AppAssets.LogoUri);
+        return source;
+    }
 
     /// <param name="message">主提示文案；省略时用 <see cref="EffectiveDefaultMessage"/>。</param>
     /// <param name="extra">替换「启动客户端」按钮位置的本地动作（例如对局信息的「预览演示对局」）。</param>

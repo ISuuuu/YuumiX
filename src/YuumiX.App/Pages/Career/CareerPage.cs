@@ -58,8 +58,13 @@ public sealed record CareerPageProps(string? Puuid = null, SummonerProfile? Prel
 /// </summary>
 public sealed class CareerPage : Component<CareerPageProps>
 {
-    // 复用同一 UniformGridLayout 实例：避免每次 Render() 新建 Layout 触发 ItemsRepeater 重建项容器。
+    // 复用同一布局实例：避免每次 Render() 新建 Layout 触发 ItemsRepeater 重建项容器。
     private readonly UniformGridLayout _masteryGridLayout = ChampionMasteryView.CreateGridLayout();
+    private readonly StackLayout _matchesListLayout = new()
+    {
+        Orientation = Orientation.Vertical,
+        Spacing = 8,
+    };
 
     public override Element Render()
     {
@@ -465,7 +470,8 @@ public sealed class CareerPage : Component<CareerPageProps>
             LoadTeammates,
             OnClickTeammate,
             OpenMatchInSearch,
-            lang: lang);
+            lang: lang,
+            listLayout: _matchesListLayout);
 
         Element header = CareerProfileHeader.Render(
             summoner,

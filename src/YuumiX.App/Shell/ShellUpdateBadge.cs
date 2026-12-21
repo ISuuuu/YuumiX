@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Reactor;
@@ -29,6 +30,8 @@ internal static class ShellUpdateBadge
     /// 调这一个常量即可整体缩放。
     /// </summary>
     internal const double UpdateDotSize = 4;
+
+    private static readonly ConditionalWeakTable<FrameworkElement, StrongBox<bool>> BreathingStates = new();
 
     /// <summary>
     /// 订阅更新通知状态：处理上次更新失败的一次性 Toast 提示、同步红点可见性，
@@ -90,16 +93,26 @@ internal static class ShellUpdateBadge
             .Background(Theme.SystemCritical)
             .IsHitTestVisible(false)
             // 元素常驻、只切可见性：条件渲染（有更新 ? 红点 : Empty）会在两种元素类型之间切换，
-            // 每次都让 Reactor 重建 Canvas 并重挂 LayoutUpdated；隐藏一个已有元素没有这个代价。
-            // 呼吸动画在不可见期间继续跑，合成层开销可忽略，换来的是「显示时立刻处于当前相位」。
+            // 每次都让 Reactor 重建 Canvas 并重挂 LayoutUpdated；隐藏时停掉呼吸动画与定位计算。
             .IsVisible(updateAvailable)
+            .Set(element => SyncBreathing((FrameworkElement)element, updateAvailable, logger))
             .OnMountAdd(element =>
             {
-                updateDotRef.Current = (FrameworkElement)element;
-                StartBreathing((FrameworkElement)element, logger);
+                var target = (FrameworkElement)element;
+                updateDotRef.Current = target;
+                SyncBreathing(target, updateAvailable, logger);
                 PositionUpdateDot(navViewRef.Current, updateDotRef.Current, updateOverlayRef.Current, logger);
             })
-            .OnUnmountAdd(_ => updateDotRef.Current = null);
+            .OnUnmountAdd(element =>
+            {
+                if (element is FrameworkElement target)
+                {
+                    StopBreathing(target);
+                    BreathingStates.Remove(target);
+                }
+
+                updateDotRef.Current = null;
+            });
 
         return Canvas([dot])
             .IsHitTestVisible(false)
@@ -128,7 +141,7 @@ internal static class ShellUpdateBadge
         Canvas? canvas,
         ILogger logger)
     {
-        if (dot is null || canvas is null || view is null)
+        if (dot is null || canvas is null || view is null || dot.Visibility != Visibility.Visible)
         {
             return;
         }
@@ -274,7 +287,38 @@ internal static class ShellUpdateBadge
     /// 系统开启「减少动画」（设置 → 辅助功能 → 视觉效果）时常亮不呼吸：
     /// 持续明暗变化对前庭敏感用户不友好，而红点本身的可见性并不依赖动画。
     /// </summary>
-    private static void StartBreathing(FrameworkElement target, ILogger logger)
+    private static void SyncBreathing(FrameworkElement target, bool active, ILogger logger)
+    {
+        var state = BreathingStates.GetOrCreateValue(target);
+        if (active)
+        {
+            if (!state.Value)
+            {
+                state.Value = StartBreathing(target, logger);
+            }
+        }
+        else if (state.Value)
+        {
+            StopBreathing(target);
+            state.Value = false;
+        }
+    }
+
+    private static void StopBreathing(FrameworkElement target)
+    {
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(target);
+            visual.StopAnimation("Opacity");
+            visual.Opacity = 1f;
+        }
+        catch (Exception)
+        {
+            target.Opacity = 1;
+        }
+    }
+
+    private static bool StartBreathing(FrameworkElement target, ILogger logger)
     {
         try
         {
@@ -283,7 +327,7 @@ internal static class ShellUpdateBadge
             if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
             {
                 visual.Opacity = 1f;
-                return;
+                return false;
             }
 
             var compositor = visual.Compositor;
@@ -299,6 +343,7 @@ internal static class ShellUpdateBadge
             animation.IterationBehavior = AnimationIterationBehavior.Forever;
 
             visual.StartAnimation("Opacity", animation);
+            return true;
         }
         catch (Exception ex)
         {
@@ -306,6 +351,7 @@ internal static class ShellUpdateBadge
             // 此时红点保持常亮即可——不能因为「灯不呼吸」把整个外壳渲染打断。
             logger.LogWarning(ex, "更新红点的呼吸动画启动失败，已降级为常亮");
             target.Opacity = 1;
+            return false;
         }
     }
 }
