@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
+using YuumiX.App.Theming;
 using YuumiX.Core.Persistence;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Settings.Sections;
 
@@ -30,7 +31,7 @@ internal static class AboutSection
             isEn ? $"Current {AppVersion} · Runtime & Storage" : $"当前版本 {AppVersion} · 运行环境与存储位置",
             SettingsStatus.Custom,
             headerControl: null,
-            innerContent: VStack(12,
+            innerContent: VStack(8,
                 SettingsVisuals.InfoRow(i18n.T("settings.appVersion", "应用版本"), AppVersion),
                 SettingsVisuals.InfoRow(i18n.T("settings.configVersion", "配置版本"), $"v{ui.Config.Version}"),
                 SettingsVisuals.InfoRow(i18n.T("settings.configFile", "配置文件"), ui.Services.ConfigStore.FilePath),
@@ -54,6 +55,7 @@ internal static class AboutSection
                             ui.Logger.LogWarning(ex, "打开开源仓库页面失败");
                         }
                     }).AutomationName("打开开源仓库"))),
+            headerIcon: SettingsCardKit.Glyph(Icons.Info),
             statusText: AppVersion);
     }
 }

@@ -31,20 +31,24 @@ internal sealed record SettingsUi(
 /// <summary>设置页共享视觉构件与纯函数（R14，禁止复制到第二个页面）。</summary>
 internal static class SettingsVisuals
 {
-    /// <summary>分组标题只给语义层级与间距，字重/字号/颜色由 Subtitle 与主题提供。</summary>
+    /// <summary>分组标题使用 BodyStrong + Level2 大纲，对齐 Win11 原生设置与 Tailscale 的视觉层级。</summary>
     public static Element GroupHeader(string title) =>
-        Subtitle(title)
-            .HeadingLevel(AutomationHeadingLevel.Level2)
-            .Margin(top: 16);
+        BodyStrong(title)
+            .HeadingLevel(AutomationHeadingLevel.Level2);
+
+    /// <summary>分组容器：标题抱紧首卡（8px），组与组之间拉开（28px），首个分组留小顶距（4px）。</summary>
+    public static Element SectionGroup(string title, Element content, bool isFirst = false) =>
+        VStack(8, GroupHeader(title), content)
+            .Margin(top: isFirst ? 4 : 28);
 
     /// <summary>纯信息行（关于页/更新卡），没有「可编辑」语义。值列占 Star 以获得有限宽度并真正换行。</summary>
     public static Element InfoRow(string label, string value) =>
         Grid(
-            [GridSize.Px(320), GridSize.Star()],
+            [GridSize.Px(140), GridSize.Star()],
             [GridSize.Auto],
             [
-                TextBlock(label).Grid(0, 0),
-                TextBlock(value).Foreground(Theme.SecondaryText).TextWrapping().Grid(0, 1),
+                Body(label).Grid(0, 0),
+                Body(value).Foreground(Theme.SecondaryText).TextWrapping().Grid(0, 1),
             ]) with
         { ColumnSpacing = 16 };
 

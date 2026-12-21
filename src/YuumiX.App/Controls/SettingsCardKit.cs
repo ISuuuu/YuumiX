@@ -2,10 +2,10 @@ using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
+using YuumiX.App.Theming;
 using static Microsoft.UI.Reactor.Factories;
 using static YuumiX.App.Controls.SettingsCardElement;
 using static YuumiX.App.Controls.SettingsExpanderElement;
-using YuumiX.App.Theming;
 
 namespace YuumiX.App.Controls;
 
@@ -66,15 +66,21 @@ public static class SettingsCardKit
     public static Element StatusLabel(SettingsStatus status, string? text = null) =>
         Caption(text ?? StatusText(status)).Foreground(StatusColor(status));
 
-    /// <summary>单行卡片：标题与描述交给 SettingsCard，右侧 content 槽位放操作控件。</summary>
-    public static Element Card(string header, string description, Element? control = null, Element? headerIcon = null) =>
-        SettingsCard(
+    /// <summary>原生字形图标工厂（走 <see cref="Icons.FontFamily"/>，字号与颜色由 SettingsCard 模板接管）。</summary>
+    public static Element Glyph(string glyph) => Icon(FontIcon(glyph, Icons.FontFamily));
+
+    /// <summary>单行卡片：标题与描述交给 SettingsCard，右侧 content 槽位放操作控件；描述为空时自动隐藏描述槽。</summary>
+    public static Element Card(string header, string? description, Element? control = null, Element? headerIcon = null)
+    {
+        Optional<object> desc = description is { Length: > 0 } text ? text : default(Optional<object>);
+        return SettingsCard(
             header: header,
-            description: description,
+            description: desc,
             headerIcon: headerIcon,
             isClickEnabled: false,
             isActionIconVisible: false,
             content: control);
+    }
 
     /// <summary>
     /// 承载整块自定义布局（如取色器组、路径列表、关于信息）的无标题子卡片。
@@ -117,11 +123,13 @@ public static class SettingsCardKit
         string description,
         bool value,
         Action<bool> onChanged,
-        string? automationName = null) =>
+        string? automationName = null,
+        Element? headerIcon = null) =>
         Card(
             header,
             description,
-            Switch(value, onChanged, automationName ?? header));
+            Switch(value, onChanged, automationName ?? header),
+            headerIcon: headerIcon);
 
     /// <summary>数值卡片：保留产品自定义的紧凑步进器（原生 NumberBox 更笨重）。</summary>
     public static Element Stepper(
@@ -133,7 +141,8 @@ public static class SettingsCardKit
         Action<int> onChanged,
         YuumiPalette palette,
         int step = 1,
-        string? automationName = null) =>
+        string? automationName = null,
+        Element? headerIcon = null) =>
         Card(
             header,
             description,
@@ -152,7 +161,8 @@ public static class SettingsCardKit
                     onChanged(next);
                 },
                 palette,
-                automationName ?? header));
+                automationName ?? header),
+            headerIcon: headerIcon);
 
     /// <summary>
     /// 展开卡片。

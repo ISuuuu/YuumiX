@@ -102,4 +102,69 @@ public static class Icons
 
     /// <summary>图钉（已置顶）：窗口已置顶状态。</summary>
     public const string Pinned = "\uE840";
+
+    // —— 设置页卡片图标（Segoe MDL2 Assets / Fluent Icons 共有字形，确保 Win10/Win11 均不方框）——
+
+    /// <summary>文件夹：客户端路径 / 日志文件。</summary>
+    public const string Folder = "\uE8B7";
+
+    /// <summary>云朵：云端服务。</summary>
+    public const string Cloud = "\uE753";
+
+    /// <summary>底部停靠（DockBottom）：关闭到托盘。</summary>
+    public const string Minimize = "\uE90E";
+
+    /// <summary>缩回窗口：启动时最小化。</summary>
+    public const string BackToWindow = "\uE73F";
+
+    /// <summary>删除：清除缓存。</summary>
+    public const string Delete = "\uE74D";
+
+    /// <summary>同步：软件更新。</summary>
+    public const string Sync = "\uE895";
+
+    /// <summary>亮度：Mica 背景。</summary>
+    public const string Brightness = "\uE706";
+
+    /// <summary>调色板：主题模式 / 配色设置。</summary>
+    public const string ColorPalette = "\uE790";
+
+    /// <summary>缩放：界面缩放。</summary>
+    public const string Zoom = "\uE71E";
+
+    /// <summary>地球：语言设置 / HTTP 代理。</summary>
+    public const string Globe = "\uE774";
+
+    /// <summary>诊断：LCU API 并发数。</summary>
+    public const string Diagnostic = "\uE9D9";
+
+    /// <summary>历史记录：默认对局数量。</summary>
+    public const string History = "\uE81C";
+
+    /// <summary>筛选：对局信息过滤。</summary>
+    public const string Filter = "\uE71C";
+
+    /// <summary>保存：保留对局信息界面内容。</summary>
+    public const string Save = "\uE74E";
+
+    /// <summary>星标：对局详情中显示段位。</summary>
+    public const string FavoriteStar = "\uE734";
+
+    /// <summary>弹出窗口：自动显示 OP.GG / 选人页面主动弹出。</summary>
+    public const string OpenInNewWindow = "\uE8A7";
+
+    /// <summary>键盘：全局显隐热键。</summary>
+    public const string Keyboard = "\uE765";
+
+    /// <summary>列表：隐藏菜单。</summary>
+    public const string BulletedList = "\uE8FD";
+
+    /// <summary>相机：多杀自动截图。</summary>
+    public const string Camera = "\uE722";
+
+    /// <summary>文档：日志等级。</summary>
+    public const string Document = "\uE8A5";
+
+    /// <summary>信息：关于 YuumiX。</summary>
+    public const string Info = "\uE946";
 }

@@ -217,7 +217,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 - **禁止**再手写 `Border(...).CornerRadius(8).Background(Theme.CardBackground).WithBorder(Theme.CardStroke, 1)` 组合出来的"伪卡片壳"，也禁止用 `Button` 包裹整行来做可展开卡片。
 - 需要纯视觉容器时优先用 Reactor 自带 `Card(Element)` 工厂（已内置背景 + 1px 描边 + 8px 圆角 + 16px 内边距）。
 - 卡片状态用强类型枚举（`SettingStatus`），**禁止**从显示文案反推（`statusText != "未启用"` 这类写法一律不通过评审）。
-- 分组标题必须 `Subtitle(title).HeadingLevel(AutomationHeadingLevel.Level2)`，禁止用 `TextBlock` + 字号模拟。
+- 分组标题必须 `Subtitle(title).HeadingLevel(AutomationHeadingLevel.Level2)`，禁止用 `TextBlock` + 字号模拟。设置页卡片分组小标题允许使用 `BodyStrong(title).HeadingLevel(AutomationHeadingLevel.Level2)`（对齐 Win11 原生设置与 Tailscale 的视觉层级，仍走语义排版工厂与 Level2 无障碍大纲，严禁裸字号）。
 - **`SettingsExpander.Items` 内部子项必须为 `SettingsCard`**：CommunityToolkit 的 `SettingsExpanderItemStyleSelector` 返回固定 `TargetType = typeof(SettingsCard)` 的样式，传入非 `SettingsCard`（如裸 `VStack`）在展开实例化时会在原生 XAML 触发 `COMException 0x800F1000` 导致进程直接闪退（`0xc000027b`）。整块表单请用 `SettingsCardKit.ContentCard` 承载，多张子卡片必须拆为 `SettingsCard[]` 传入，严禁外层多包一层 `VStack`。
 - **危险/不可逆操作不要手搓红色按钮**：WinUI 没有内置 danger 按钮样式，深色主题 `SystemFillColorCriticalBrush` 是浅粉色、压白字几乎不可读。用普通按钮 + `ContentDialog` 二次确认；确需红色时前景色必须按主题分别取值，禁止写死 hex。
 

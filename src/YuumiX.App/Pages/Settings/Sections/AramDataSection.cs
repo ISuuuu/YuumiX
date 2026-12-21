@@ -1,6 +1,7 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using YuumiX.App.Controls;
+using YuumiX.App.Theming;
 using YuumiX.App.Windowing;
 using YuumiX.Core.Persistence;
 using static Microsoft.UI.Reactor.Factories;
@@ -67,7 +68,8 @@ internal static class AramDataSection
             {
                 config.General.AramDataAutoOpen = v;
                 ui.Commit(nameof(GeneralConfig.AramDataAutoOpen));
-            });
+            },
+            headerIcon: SettingsCardKit.Glyph(Icons.OpenInNewWindow));
 
         var hotkeyCard = SettingsCardKit.Card(
             i18n.T("settings.aramHotkeyTitle", "全局显隐热键"),
@@ -84,9 +86,10 @@ internal static class AramDataSection
                     keyIdx,
                     idx => ApplyHotkey(modIdx, idx),
                     automationName: i18n.T("settings.aramHotkeyKeyAria", "海克斯热键主键"),
-                    width: 88)));
+                    width: 88)),
+            headerIcon: SettingsCardKit.Glyph(Icons.Keyboard));
 
-        return VStack(8, autoOpenCard, hotkeyCard);
+        return VStack(4, autoOpenCard, hotkeyCard);
     }
 
     private static (int ModIndex, int KeyIndex) ParseHotkeyIndices(string? hotkey)

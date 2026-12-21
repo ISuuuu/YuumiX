@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
+using YuumiX.App.Theming;
 using YuumiX.Core.Automation;
 using YuumiX.Core.Features.Tools;
 using YuumiX.Core.Persistence;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Settings.Sections;
 
@@ -51,7 +52,8 @@ internal static class AdvancedSection
                         menu.Apply(config.Functions.HideTft, config.Functions.HideSavedPlayers);
                         ui.Commit(nameof(FunctionsConfig.HideSavedPlayers));
                     }, "隐藏路人集")),
-            ]);
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.BulletedList));
 
         var screenshotCard = SettingsCardKit.Expander(
             i18n.T("settings.screenshotGroup", "多杀自动截图"),
@@ -79,9 +81,10 @@ internal static class AdvancedSection
                     i18n.T("settings.screenshotSavePathDesc", "截图文件写入的目录"),
                     ScreenshotSavePathRow(ui))
                     .IsEnabled(config.Functions.EnableScreenshotOnMultikill),
-            ]);
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.Camera));
 
-        return VStack(8, hideMenuCard, screenshotCard);
+        return VStack(4, hideMenuCard, screenshotCard);
     }
 
     // 截图触发事件复选组：3=三杀 4=四杀 5=五杀 8=超神（写入 ScreenshotOnMultikillLevels）

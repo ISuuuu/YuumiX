@@ -51,7 +51,6 @@ public sealed class SettingsPage : Component
         var theme = UseContext(AppHost.ThemeContext);
         var menu = UseContext(AppHost.MenuContext);
         var updateNotice = UseContext(AppHost.UpdateNoticeContext);
-        var scale = UseContext(AppHost.ScaleContext)!;
         var config = services.Config;
         var i18n = services.I18n;
         var toast = UseContext(AppHost.ToastContext)!;
@@ -107,11 +106,6 @@ public sealed class SettingsPage : Component
         // 编辑草稿（参与渲染：防抖期间的重渲染要继续显示用户输入的半截文本）
         var (pathEdit, setPathEdit) = UseState<PathEditUi?>(null, threadSafe: true);
         var (cloudText, setCloudText) = UseState(InitialCloudText, threadSafe: true);
-
-        // 正文列宽度与左边距：跟随滚动区宽度收缩；边距按像素网格量化（原因见 ContentColumn 注释），
-        // ComboBox 弹层继承这个锚点位置，落点半像素就会文字发虚。
-        var (columnWidth, setColumnWidth) = UseState(ContentColumn.MaxWidth, threadSafe: true);
-        var (columnLeft, setColumnLeft) = UseState(0.0, threadSafe: true);
 
         // 非渲染数据（AGENTS.md §5.10）：ref 持有，渲染期只做镜像写入
         var loggerRef = UseRef<ILogger<SettingsPage>>(null!);
@@ -435,79 +429,76 @@ public sealed class SettingsPage : Component
             updateInfo, updateChecked, updateCheckError, updateProgress, downloadedUpdatePath, resumableBytes,
             checkUpdate, downloadUpdate, PauseDownload, setUpdateCheckError);
 
-        var mainScroll = ScrollViewer(
-            VStack(8,
-                PageHeaders.PageHeader(
-                    services.I18n.T("settings.title", "设置"),
-                    includeBottomMargin: false)
-                    .Margin(bottom: 8),
+        var header = VStack(0,
+            PageHeaders.PageHeader(
+                services.I18n.T("settings.title", "设置"),
+                includeBottomMargin: false))
+            .HAlign(HorizontalAlignment.Stretch)
+            .Padding(new Thickness(24, 24, 24, 12))
+            .Grid(row: 0, column: 0);
 
-                // 1. 功能
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.groupFeatures", "功能")),
-                FunctionSection.Render(ui),
+        var mainScroll = (ScrollViewer(
+            VStack(0,
+                // 1. 通用设置
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.generalGroup", "通用设置"),
+                    GeneralSection.Render(ui, pathEdit, RequestPathCommit, cloudText, RequestCloudTextCommit, signalrStatus, update, () => setClearDialogOpen(true)),
+                    isFirst: true),
 
-                // 2. OP.GG
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.opggGroup", "OP.GG")),
-                OpggSection.Render(ui),
+                // 2. 外观与个性化
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.personalizationGroup", "外观与个性化"),
+                    AppearanceSection.Render(ui, RequestColorCommit)),
 
-                // 3. 海克斯大乱斗
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.aramDataGroup", "海克斯大乱斗")),
-                AramDataSection.Render(ui),
+                // 3. 功能
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.groupFeatures", "功能"),
+                    FunctionSection.Render(ui)),
 
-                // 4. 通用设置
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.generalGroup", "通用设置")),
-                GeneralSection.Render(ui, pathEdit, RequestPathCommit, cloudText, RequestCloudTextCommit, signalrStatus, update, () => setClearDialogOpen(true)),
+                // 4. OP.GG
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.opggGroup", "OP.GG"),
+                    OpggSection.Render(ui)),
 
-                // 5. 高级与隐藏
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.advancedGroup", "高级与隐藏")),
-                AdvancedSection.Render(ui),
+                // 5. 海克斯大乱斗
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.aramDataGroup", "海克斯大乱斗"),
+                    AramDataSection.Render(ui)),
 
-                // 6. 日志与网络
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.logNetworkGroup", "日志与网络")),
-                LogNetworkSection.Render(ui, proxyDraftRef),
+                // 6. 高级与隐藏
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.advancedGroup", "高级与隐藏"),
+                    AdvancedSection.Render(ui)),
 
-                // 7. 外观与个性化
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.personalizationGroup", "外观与个性化")),
-                AppearanceSection.Render(ui, RequestColorCommit),
+                // 7. 日志与网络
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.logNetworkGroup", "日志与网络"),
+                    LogNetworkSection.Render(ui, proxyDraftRef)),
 
                 // 8. 关于
-                SettingsVisuals.GroupHeader(services.I18n.T("settings.aboutTitle", "关于")),
-                AboutSection.Render(ui)
+                SettingsVisuals.SectionGroup(
+                    services.I18n.T("settings.aboutTitle", "关于"),
+                    AboutSection.Render(ui))
             )
-            // 正文列：显式宽度 + 整数左边距 + 左对齐。不要写回 HAlign(Center)：
-            // 宽度差为奇数时 Center 产生 .5 偏移，独立 Popup 树里的 ComboBox 弹层被半像素重采样（见 ContentColumn）。
-            .Width(columnWidth)
-            .HAlign(HorizontalAlignment.Left)
-            .Margin(left: columnLeft)
-            .Padding(24)
-        )
+            .HAlign(HorizontalAlignment.Stretch)
+            .Padding(new Thickness(24, 8, 24, 48))
+        ) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
         // 点击页面空白处时，WinUI 会把焦点下发给滚动容器内容里的「第一个可聚焦控件」，
         // 本页即「LCU API 并发数」的 NumberBox —— 光标会莫名其妙跳进那个输入框。
         // 让滚动容器自身成为可聚焦元素后，焦点停在容器上，不再下发给子控件。
         // 用修饰符而非 .Set(...)：控件走池回收，Set 写入会在重渲染时被重置（REACTOR_POOL_001）。
         .IsTabStop(true);
-        // 弹层落点的像素网格 = 系统 DPI 缩放 × 界面缩放档位（Viewbox 会把子树坐标再乘一次），见 ContentColumn.CenterOffset。
-        double PixelScale() => Math.Max(1.0, window.DipScale) * scale.Current;
-        mainScroll = mainScroll.OnSizeChanged((_, e) =>
-        {
-            var targetWidth = ContentColumn.Fit(e.NewSize.Width);
-            var targetLeft = ContentColumn.CenterOffset(e.NewSize.Width, targetWidth, PixelScale());
-            if (Math.Abs(targetWidth - columnWidth) >= 0.5)
-            {
-                setColumnWidth(targetWidth);
-            }
-
-            if (Math.Abs(targetLeft - columnLeft) >= 0.5)
-            {
-                setColumnLeft(targetLeft);
-            }
-        });
 
         return Grid(
             [GridSize.Star()],
-            [GridSize.Star()],
+            [GridSize.Auto, GridSize.Star()],
             [
-                mainScroll.Grid(row: 0, column: 0),
+                header,
+                mainScroll.Grid(row: 1, column: 0),
                 // 清除缓存确认弹窗（声明式：IsOpen 驱动显隐）
                 // 必须走 Factories.ContentDialog：Reactor 的 handler 注册是惰性的，只有工厂调用
                 // 才会把 ContentDialogElement 注册进 ControlRegistry；直接
@@ -558,7 +549,8 @@ public sealed class SettingsPage : Component
                         logger.LogWarning(ex, "清除游戏资源缓存失败");
                         toast.Error(i18n.T("settings.clearCacheFailed", "清除缓存失败: ") + ex.Message);
                     }
-                }),
+                })
+                .Grid(row: 0, column: 0, rowSpan: 2),
             ]
         );
     }

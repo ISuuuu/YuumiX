@@ -67,9 +67,10 @@ internal static partial class GeneralSection
         var clearCacheCard = SettingsCardKit.Card(
             i18n.T("settings.clearCacheTitle", "清除缓存"),
             i18n.T("settings.clearCacheDesc", "删除所有游戏资源（英雄图标/装备/符文）与 OP.GG 数据的磁盘缓存"),
-            Button(i18n.T("settings.deleteBtn", "清除缓存"), openClearDialog).AutomationName("清除缓存按钮"));
+            Button(i18n.T("settings.deleteBtn", "清除缓存"), openClearDialog).AutomationName("清除缓存按钮"),
+            headerIcon: SettingsCardKit.Glyph(Icons.Delete));
 
-        return VStack(8,
+        return VStack(4,
             lolPathCard,
             cloudCard,
             SettingsCardKit.Toggle(
@@ -80,7 +81,8 @@ internal static partial class GeneralSection
                 {
                     config.General.EnableStartLolWithApp = v;
                     ui.Commit(nameof(GeneralConfig.EnableStartLolWithApp));
-                }),
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.Play)),
             // 两态开关，不是三态复选框：配置里的 null 只是「老配置未表态」的存储细节，
             // 语义上等价于默认值（GeneralConfig.DefaultEnableCloseToTray，现为启用），不能渲染成第三种状态。
             SettingsCardKit.Toggle(
@@ -92,7 +94,8 @@ internal static partial class GeneralSection
                     config.General.EnableCloseToTray = v;
                     ui.Commit(nameof(GeneralConfig.EnableCloseToTray));
                 },
-                automationName: "关闭到托盘开关"),
+                automationName: "关闭到托盘开关",
+                headerIcon: SettingsCardKit.Glyph(Icons.Minimize)),
             // 语义是「启动时不显示主窗口」（旧版 App.vue 的静默启动分支），
             // 配置字段名 EnableGameStartMinimize 是 Rust 版遗留的误导命名，行为与对局无关。
             // 因此 fallback 文案必须与词条一致，不能按字段名写成「游戏开始时最小化」。
@@ -104,29 +107,9 @@ internal static partial class GeneralSection
                 {
                     config.General.EnableGameStartMinimize = v;
                     ui.Commit(nameof(GeneralConfig.EnableGameStartMinimize));
-                }),
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.BackToWindow)),
             clearCacheCard,
-            SettingsCardKit.Toggle(
-                i18n.T("settings.checkUpdateTitle", "检查更新"),
-                i18n.T("settings.checkUpdateDesc", "启动时检查新版本，发现后侧边栏「设置」会亮起红点提示"),
-                config.General.EnableCheckUpdate,
-                v =>
-                {
-                    config.General.EnableCheckUpdate = v;
-                    ui.Commit(nameof(GeneralConfig.EnableCheckUpdate));
-
-                    if (!v)
-                    {
-                        // 关掉之后不再有任何检测点：红点必须同步熄灭，
-                        // 否则它指向的是一个永远不会刷新的旧结果。
-                        ui.UpdateNotice.Clear();
-                        return;
-                    }
-
-                    // 打开时立即补查一次：启动检查在「关闭」状态下已被跳过，
-                    // 不补查就要等到下一个复查周期（最长 6 小时）才可能有提示。
-                    _ = CheckOnceAsync(ui);
-                }),
             UpdateCard(ui, update));
     }
     /// <summary>云端服务（对应旧 CloudServiceSection.vue）：LCU 实时开关进页头，URL / userid / 连接状态留在展开区。</summary>
@@ -219,25 +202,30 @@ internal static partial class GeneralSection
                 // 即时应用：开启 → 开始连接（徽标经状态流转 connecting），关闭 → 停止
                 _ = signalr.ApplyConfigAsync();
             }, "LCU 实时查询开关"),
-            innerItems: [.. items]);
+            innerItems: [.. items],
+            headerIcon: SettingsCardKit.Glyph(Icons.Cloud));
     }
 
     /// <summary>软件更新（对应旧 UpdateSection.vue + UpdateDialog.vue；检查/下载执行态由 UseMutation 提供，R7）。</summary>
     private static Element UpdateCard(SettingsUi ui, UpdateUi update)
     {
+        var config = ui.Config;
         var info = update.Info;
         var i18n = ui.Services.I18n;
+        var currentVersion = "v" + YuumiX.Core.Updates.UpdateService.CurrentVersion;
 
         // 「尚未检查」必须与「已是最新」区分开：两者 Info 都是 null，
         // 单看 Info 会让刚装好的用户以为已经确认过没有新版本。
-        // 版本号一行写全（新版本 + 当前版本），显示在分组标题右侧，折叠状态下也看得到。
+        // 合并「自动检查更新」开关到页头右侧后，版本状态一并放进描述行，折叠态也能直接看见。
         var updateCardStatus = update.Check.IsPending
             ? i18n.T("settings.checkingUpdate", "检查中")
             : info is { } found
                 ? i18n.T("settings.updateVersionLine", "发现新版本 v{version}（当前 v{current}）")
                     .Replace("{version}", found.Version)
                     .Replace("{current}", found.CurrentVersion)
-                : update.Checked ? i18n.T("settings.alreadyLatest", "已是最新") : i18n.T("settings.notChecked", "尚未检查");
+                : update.Checked
+                    ? $"{currentVersion}（{i18n.T("settings.alreadyLatest", "已是最新")}）"
+                    : $"{currentVersion}（{i18n.T("settings.notChecked", "尚未检查")}）";
 
         // 所有动作集中在展开区：标题行只承担「当前是哪个版本」，不放假按钮，
         // 免得同一条更新流程（检查 → 下载 → 安装）被拆到上下两处去找。
@@ -298,17 +286,36 @@ internal static partial class GeneralSection
         items.Add(SettingsCardKit.ContentCard(VStack(12, [.. contentItems]))
             .WithKey("update_main"));
 
-        var updateDesc = ui.Services.Paths.IsPortable
-            ? i18n.T("settings.portableUpdateDesc", "便携版通过 zip 覆盖方式更新；检查到新版后手动下载应用")
-            : i18n.T("settings.setupUpdateDesc", "安装版通过 setup 静默重装；检查到新版后手动下载应用");
+        var autoCheckModeDesc = ui.Services.Paths.IsPortable
+            ? i18n.T("settings.portableUpdateDesc", "便携版通过 zip 覆盖方式更新；开关控制启动自动检查")
+            : i18n.T("settings.setupUpdateDesc", "安装版通过 setup 静默重装；开关控制启动自动检查");
 
         return SettingsCardKit.Expander(
             i18n.T("settings.softwareUpdateGroup", "软件更新"),
-            updateDesc,
-            SettingsStatus.Custom,
-            headerControl: null,
+            $"{updateCardStatus} · {autoCheckModeDesc}",
+            config.General.EnableCheckUpdate ? SettingsStatus.Enabled : SettingsStatus.Disabled,
+            headerControl: SettingsCardKit.Switch(
+                config.General.EnableCheckUpdate,
+                v =>
+                {
+                    config.General.EnableCheckUpdate = v;
+                    ui.Commit(nameof(GeneralConfig.EnableCheckUpdate));
+
+                    if (!v)
+                    {
+                        // 关掉之后不再有任何检测点：红点必须同步熄灭，
+                        // 否则它指向的是一个永远不会刷新的旧结果。
+                        ui.UpdateNotice.Clear();
+                        return;
+                    }
+
+                    // 打开时立即补查一次：启动检查在「关闭」状态下已被跳过，
+                    // 不补查就要等到下一个复查周期（最长 6 小时）才可能有提示。
+                    _ = CheckOnceAsync(ui);
+                },
+                automationName: i18n.T("settings.checkUpdateTitle", "启动时自动检查更新")),
             innerItems: [.. items],
-            statusText: updateCardStatus);
+            headerIcon: SettingsCardKit.Glyph(Icons.Sync));
     }
 
     /// <summary>

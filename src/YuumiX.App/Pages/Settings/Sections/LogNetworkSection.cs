@@ -2,9 +2,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
+using YuumiX.App.Theming;
 using YuumiX.Core.Persistence;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Settings.Sections;
 
@@ -61,7 +62,8 @@ internal static class LogNetworkSection
             i18n.T("settings.logLevelTitle", "日志等级"),
             i18n.T("settings.logLevelDesc", "写入 <exe>/log 的日志记录详细程度，修改后立即生效"),
             logLevelControl,
-            legacyLogLevelControl));
+            legacyLogLevelControl,
+            HeaderIcon: SettingsCardKit.Glyph(Icons.Document)));
 
         var logDirPrompt = i18n.CurrentLanguage == YuumiX.Core.Localization.SupportedLanguages.EnUs
             ? $"Stored at {ui.Services.Paths.LogDirectory}"
@@ -82,7 +84,8 @@ internal static class LogNetworkSection
                 {
                     ui.Logger.LogWarning(ex, "打开日志目录失败");
                 }
-            }).AutomationName("打开日志目录"));
+            }).AutomationName("打开日志目录"),
+            headerIcon: SettingsCardKit.Glyph(Icons.Folder));
 
         var httpProxyCard = SettingsCardKit.Expander(
             i18n.T("settings.httpProxyGroup", "软件 HTTP 代理"),
@@ -96,9 +99,10 @@ internal static class LogNetworkSection
             innerContent: SettingsCardKit.Card(
                 i18n.T("settings.proxyAddress", "代理地址"),
                 i18n.T("settings.proxyAddressDesc", "形如 127.0.0.1:7897；开关关闭时不可编辑"),
-                ProxyAddressRow(ui, proxyDraft)));
+                ProxyAddressRow(ui, proxyDraft)),
+            headerIcon: SettingsCardKit.Glyph(Icons.Globe));
 
-        return VStack(8, logLevelCard, logDirCard, httpProxyCard);
+        return VStack(4, logLevelCard, logDirCard, httpProxyCard);
     }
 
     private static Element ProxyAddressRow(SettingsUi ui, Microsoft.UI.Reactor.Core.Ref<string?> proxyDraft)
@@ -154,7 +158,7 @@ internal static class LogLevelRevealState
 /// 按下期间任意释放 / 离开 / 系统打断 / 指针捕获转移都会取消计时；
 /// 显示状态存于本组件 UseState，写回时镜像到 <see cref="LogLevelRevealState"/>（缩放切档整树重建后恢复）。
 /// </summary>
-public sealed record LogLevelRevealHostProps(string Title, string Description, Element PixelCombo, Element LegacyCombo);
+public sealed record LogLevelRevealHostProps(string Title, string Description, Element PixelCombo, Element LegacyCombo, Element? HeaderIcon = null);
 
 public sealed class LogLevelRevealHost : Component<LogLevelRevealHostProps>
 {
@@ -206,7 +210,7 @@ public sealed class LogLevelRevealHost : Component<LogLevelRevealHostProps>
             ? HStack(8, Props.LegacyCombo, Props.PixelCombo)
             : Props.PixelCombo;
 
-        return SettingsCardKit.Card(Props.Title, Props.Description, row)
+        return SettingsCardKit.Card(Props.Title, Props.Description, row, headerIcon: Props.HeaderIcon)
             .OnMountAdd(element =>
             {
                 element.AddHandler(UIElement.PointerPressedEvent, pressedRef.Current!, handledEventsToo: true);

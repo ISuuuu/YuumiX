@@ -1,9 +1,10 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
+using YuumiX.App.Theming;
 using YuumiX.App.Windowing;
 using YuumiX.Core.Persistence;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Settings.Sections;
 
@@ -15,7 +16,7 @@ internal static class OpggSection
         var config = ui.Config;
         var i18n = ui.Services.I18n;
 
-        return VStack(8,
+        return VStack(4,
             SettingsCardKit.Toggle(
                 i18n.T("settings.autoShowOpggTitle", "自动显示 OP.GG 窗口"),
                 i18n.T("settings.autoShowOpggDesc", "在英雄选择开始时自动显示 OP.GG 窗口"),
@@ -24,7 +25,8 @@ internal static class OpggSection
                 {
                     config.Functions.AutoShowOpgg = v;
                     ui.Commit(nameof(FunctionsConfig.AutoShowOpgg));
-                }),
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.OpenInNewWindow)),
             SettingsCardKit.Toggle(
                 i18n.T("settings.pinOpggTitle", "置顶 OP.GG 窗口"),
                 i18n.T("settings.pinOpggDesc", "在英雄选择时将 OP.GG 窗口置顶"),
@@ -34,6 +36,7 @@ internal static class OpggSection
                     config.Functions.EnableOpggOnTop = v;
                     OpggWindowHost.UpdateAlwaysOnTop(v);
                     ui.Commit(nameof(FunctionsConfig.EnableOpggOnTop));
-                }));
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.Pin)));
     }
 }

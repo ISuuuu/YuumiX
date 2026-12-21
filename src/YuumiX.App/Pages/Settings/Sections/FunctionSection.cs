@@ -1,8 +1,9 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
+using YuumiX.App.Theming;
 using YuumiX.Core.Persistence;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Settings.Sections;
 
@@ -22,7 +23,7 @@ internal static class FunctionSection
         var config = ui.Config;
         var i18n = ui.Services.I18n;
 
-        return VStack(8,
+        return VStack(4,
             SettingsCardKit.Stepper(
                 i18n.T("settings.lcuConcurrencyTitle", "LCU API 并发数"),
                 i18n.T("settings.lcuConcurrencyDesc", "与客户端通信的并发请求数（推荐 5，范围 1–8）。过大会导致客户端闪退 · 重启后生效"),
@@ -34,7 +35,8 @@ internal static class FunctionSection
                     config.Functions.ApiConcurrencyNumber = v;
                     ui.Commit(nameof(FunctionsConfig.ApiConcurrencyNumber));
                 },
-                ui.Palette),
+                ui.Palette,
+                headerIcon: SettingsCardKit.Glyph(Icons.Diagnostic)),
             SettingsCardKit.Stepper(
                 i18n.T("settings.defaultGamesTitle", "默认对局数量"),
                 i18n.T("settings.defaultGamesDesc", "调整在个人生涯界面中显示的最大对局数量（范围 1–50）"),
@@ -46,7 +48,8 @@ internal static class FunctionSection
                     config.Functions.CareerGamesNumber = v;
                     ui.Commit(nameof(FunctionsConfig.CareerGamesNumber));
                 },
-                ui.Palette),
+                ui.Palette,
+                headerIcon: SettingsCardKit.Glyph(Icons.History)),
             SettingsCardKit.Toggle(
                 i18n.T("settings.gameInfoFilterTitle", "对局信息过滤"),
                 i18n.T("settings.gameInfoFilterDesc", "基于你当前游戏模式（地图/队列）筛选战绩，只显示相同模式的玩家历史数据"),
@@ -55,7 +58,8 @@ internal static class FunctionSection
                 {
                     config.Functions.GameInfoFilter = v;
                     ui.Commit(nameof(FunctionsConfig.GameInfoFilter));
-                }),
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.Filter)),
             SettingsCardKit.Toggle(
                 i18n.T("settings.reserveGameInfoTitle", "保留对局信息界面内容"),
                 i18n.T("settings.reserveGameInfoDesc", "保留上一局的对局信息内容直到下一次对局开始"),
@@ -64,7 +68,8 @@ internal static class FunctionSection
                 {
                     config.Functions.EnableReserveGameinfo = v;
                     ui.Commit(nameof(FunctionsConfig.EnableReserveGameinfo));
-                }),
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.Save)),
             SettingsCardKit.Toggle(
                 i18n.T("settings.showTierInGameInfoTitle", "对局详情中显示段位"),
                 i18n.T("settings.showTierInGameInfoDesc", "在搜索界面对局详情界面中显示段位，启动该选项将影响加载界面的速度"),
@@ -73,6 +78,7 @@ internal static class FunctionSection
                 {
                     config.Functions.ShowTierInGameInfo = v;
                     ui.Commit(nameof(FunctionsConfig.ShowTierInGameInfo));
-                }));
+                },
+                headerIcon: SettingsCardKit.Glyph(Icons.FavoriteStar)));
     }
 }
