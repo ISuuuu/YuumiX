@@ -4,11 +4,29 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using YuumiX.App.Composition;
+using YuumiX.App.Navigation;
 using YuumiX.App.Windowing;
 using YuumiX.Core;
+using YuumiX.Core.Localization;
 using YuumiX.Core.Persistence;
 
 namespace YuumiX.App.Shell;
+
+/// <summary>
+/// 托盘右键菜单命令标识（值与 <see cref="TrayMenuItem.CommandId"/> 一一对应，0 保留为取消）。
+/// </summary>
+internal enum TrayMenuAction
+{
+    None = 0,
+    Home = 1,
+    Career = 2,
+    Search = 3,
+    GameInfo = 4,
+    SavedPlayers = 5,
+    Tools = 6,
+    Settings = 7,
+    Exit = 8,
+}
 
 /// <summary>
 /// 主窗口生命周期与系统托盘交互辅助：关闭到托盘拦截、首次激活可见性自检、
@@ -224,14 +242,54 @@ internal static class ShellWindowLifecycle
         return static () => { };
     }
 
+    /// <summary>构建托盘右键菜单项列表，按当前语言与「隐藏路人集」配置动态生成。</summary>
+    internal static TrayMenuItem[] BuildTrayMenuItems(I18nService i18n, bool hideSavedPlayers)
+    {
+        var items = new List<TrayMenuItem>
+        {
+            new((int)TrayMenuAction.Home, i18n.T("tray.openHome", "打开主页")),
+            TrayMenuItem.Separator,
+            new((int)TrayMenuAction.Career, ShellNavigation.GetNavLabel(i18n, "Career", "生涯")),
+            new((int)TrayMenuAction.Search, ShellNavigation.GetNavLabel(i18n, "Search", "战绩查询")),
+            new((int)TrayMenuAction.GameInfo, ShellNavigation.GetNavLabel(i18n, "GameInfo", "对局信息")),
+        };
+
+        if (!hideSavedPlayers)
+        {
+            items.Add(new((int)TrayMenuAction.SavedPlayers, ShellNavigation.GetNavLabel(i18n, "SavedPlayers", "路人集")));
+        }
+
+        items.Add(new((int)TrayMenuAction.Tools, ShellNavigation.GetNavLabel(i18n, "Tools", "工具箱")));
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new((int)TrayMenuAction.Settings, ShellNavigation.GetNavLabel(i18n, "Settings", "设置")));
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new((int)TrayMenuAction.Exit, i18n.T("tray.exit", "退出")));
+
+        return items.ToArray();
+    }
+
+    /// <summary>将托盘菜单命令映射为目标路由；非导航命令返回 <c>null</c>。</summary>
+    internal static AppRoute? ResolveTrayRoute(TrayMenuAction action) => action switch
+    {
+        TrayMenuAction.Home => new AppRoute.HomeRoute(),
+        TrayMenuAction.Career => new AppRoute.CareerRoute(),
+        TrayMenuAction.Search => new AppRoute.SearchRoute(),
+        TrayMenuAction.GameInfo => new AppRoute.GameInfoRoute(),
+        TrayMenuAction.SavedPlayers => new AppRoute.SavedPlayersRoute(),
+        TrayMenuAction.Tools => new AppRoute.ToolsRoute(),
+        TrayMenuAction.Settings => new AppRoute.SettingsRoute(),
+        _ => null,
+    };
+
     /// <summary>
-    /// 托盘交互：左键/双击恢复窗口，右键弹出系统原生「退出」菜单（Windows 托盘惯例）。
+    /// 托盘交互：左键/双击恢复窗口，右键弹出系统原生菜单（快捷打开各页面及退出）。
     /// </summary>
     internal static Action AttachTrayInteractions(
         ReactorWindow? window,
         ReactorTrayIcon? tray,
         Ref<bool> exitRequested,
-        AppServices services)
+        AppServices services,
+        Action<AppRoute> navigateToRoute)
     {
         if (tray is null)
         {
@@ -241,7 +299,7 @@ internal static class ShellWindowLifecycle
         void Restore(object? sender, EventArgs e) => ShowMainWindow(window);
 
         // 托盘右键走系统原生弹出菜单（TrayMenu），不用 ShowFlyout：
-        // 后者的宿主窗口尺寸不受控，单按钮会被居中在大片空白里；
+        // 后者的宿主窗口尺寸不受控，内容会被居中在大片空白里；
         // MenuItems/MenuItem 产出的是 MenuFlyoutContentElement，又不能独立挂载（会抛异常）。
         void OpenMenu(object? sender, EventArgs e)
         {
@@ -255,9 +313,25 @@ internal static class ShellWindowLifecycle
                 // 诊断信息走 Debug：默认 Info 级别下不产生噪音，排查时把 LogLevel 调到 0 即可。
                 logger.LogDebug("托盘右键：window={HasWindow} hwnd={Hwnd}", window is not null, hwnd);
 
-                if (TrayMenu.ShowExitMenu(hwnd, message => logger.LogDebug("托盘菜单: {Message}", message)))
+                var menuItems = BuildTrayMenuItems(services.I18n, services.Config.Functions.HideSavedPlayers);
+                var command = TrayMenu.ShowMenu(
+                    hwnd,
+                    menuItems,
+                    message => logger.LogDebug("托盘菜单: {Message}", message));
+
+                var action = Enum.IsDefined((TrayMenuAction)command)
+                    ? (TrayMenuAction)command
+                    : TrayMenuAction.None;
+
+                if (action == TrayMenuAction.Exit)
                 {
                     RequestExit(window, exitRequested);
+                }
+                else if (ResolveTrayRoute(action) is { } route)
+                {
+                    // 先切路由再显示窗口，避免隐藏态恢复时闪一帧旧页面。
+                    navigateToRoute(route);
+                    ShowMainWindow(window);
                 }
             }
             catch (Exception ex)

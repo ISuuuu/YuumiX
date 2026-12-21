@@ -1327,5 +1327,9 @@
     "downloading": "Downloading...",
     "unavailable": "Unavailable",
     "retry": "Retry"
+  },
+  "tray": {
+    "openHome": "Open Home",
+    "exit": "Exit"
   }
 }

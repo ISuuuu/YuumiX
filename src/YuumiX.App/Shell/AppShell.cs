@@ -59,15 +59,28 @@ public sealed class AppShell : Component
             "YuumiX",
             IsVisible: true));
 
+        var reducedMotion = UseReducedMotion();
+        var highContrast = UseHighContrast();
+        var nav = UseNavigation<AppRoute>(new AppRoute.HomeRoute());
+
         // 依赖固定为 0：ReactorWindow 与 ReactorTrayIcon 的实例跨渲染稳定（AGENTS.md §5.7）。
         UseEffect(() => ShellWindowLifecycle.AttachCloseToTray(window, tray, exitRequested, services), 0);
         UseEffect(() => ShellWindowLifecycle.AttachFirstActivationVisibilityCheck(window), 0);
         UseEffect(() => ShellWindowLifecycle.AttachSilentStartupHide(window, tray, services), 0);
-        UseEffect(() => ShellWindowLifecycle.AttachTrayInteractions(window, tray, exitRequested, services), 0);
-
-        var reducedMotion = UseReducedMotion();
-        var highContrast = UseHighContrast();
-        var nav = UseNavigation<AppRoute>(new AppRoute.HomeRoute());
+        UseEffect(
+            () => ShellWindowLifecycle.AttachTrayInteractions(
+                window,
+                tray,
+                exitRequested,
+                services,
+                route =>
+                {
+                    if (RouteCatalog.KeyFor(nav.CurrentRoute) != RouteCatalog.KeyFor(route))
+                    {
+                        nav.Navigate(route);
+                    }
+                }),
+            0);
 
         // 标题栏游戏状态：LCU 连接态 + 游戏阶段是本页的重渲染来源。
         // threadSafe: true —— 推送来自 LCU 后台线程（ADR-07），由 UseState 封送回 UI 线程。

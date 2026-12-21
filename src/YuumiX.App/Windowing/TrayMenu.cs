@@ -17,16 +17,20 @@ namespace YuumiX.App.Windowing;
 /// 采用 <c>TPM_RETURNCMD</c>：菜单是模态循环，选中的命令 id 同步返回，
 /// 因此不需要窗口过程、也不需要 WM_COMMAND 路由。
 /// </summary>
+internal readonly record struct TrayMenuItem(int CommandId, string Label, bool IsSeparator = false)
+{
+    public static TrayMenuItem Separator { get; } = new(0, string.Empty, IsSeparator: true);
+}
+
 internal static class TrayMenu
 {
     private const uint MfString = 0x0000;
+    private const uint MfSeparator = 0x0800;
     private const uint TpmRightButton = 0x0002;
     private const uint TpmBottomAlign = 0x0020;
     private const uint TpmNoNotify = 0x0080;
     private const uint TpmReturnCmd = 0x0100;
     private const uint WmNull = 0x0000;
-
-    private const int CommandExit = 1;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Point
@@ -65,23 +69,45 @@ internal static class TrayMenu
     private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     /// <summary>
-    /// 在光标处弹出只含「退出」一项的托盘菜单。返回 <c>true</c> 表示用户选择了退出。
+    /// 在光标处弹出系统原生托盘菜单。返回用户选中的命令 ID；取消或失败返回 <c>0</c>。
     /// </summary>
     /// <param name="ownerWindow">属主窗口 HWND（主窗口）。为零时才退回前台窗口。</param>
+    /// <param name="items">菜单项列表（非分隔项的 <see cref="TrayMenuItem.CommandId"/> 须大于 0）。</param>
     /// <param name="trace">诊断回调：记录每一步的原生返回值，便于定位"菜单不出现"。</param>
-    public static bool ShowExitMenu(IntPtr ownerWindow, Action<string>? trace = null)
+    public static int ShowMenu(
+        IntPtr ownerWindow,
+        IReadOnlyList<TrayMenuItem> items,
+        Action<string>? trace = null)
     {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
         var menu = CreatePopupMenu();
         if (menu == IntPtr.Zero)
         {
             trace?.Invoke($"CreatePopupMenu 失败, err={Marshal.GetLastWin32Error()}");
-            return false;
+            return 0;
         }
 
         try
         {
-            var appended = AppendMenuW(menu, MfString, CommandExit, "退出");
-            var appendedError = Marshal.GetLastWin32Error();
+            var appended = true;
+            var appendedError = 0;
+            foreach (var item in items)
+            {
+                var ok = item.IsSeparator
+                    ? AppendMenuW(menu, MfSeparator, 0, null)
+                    : item.CommandId > 0 && AppendMenuW(menu, MfString, (nuint)item.CommandId, item.Label);
+
+                if (!ok)
+                {
+                    appended = false;
+                    appendedError = Marshal.GetLastWin32Error();
+                    break;
+                }
+            }
 
             var hasCursor = GetCursorPos(out var cursor);
             if (!hasCursor)
@@ -96,12 +122,12 @@ internal static class TrayMenu
             var foregroundSet = owner != IntPtr.Zero && SetForegroundWindow(owner);
 
             trace?.Invoke(
-                $"append={appended}(err={appendedError}) cursor={cursor.X},{cursor.Y}(ok={hasCursor}) " +
+                $"items={items.Count} append={appended}(err={appendedError}) cursor={cursor.X},{cursor.Y}(ok={hasCursor}) " +
                 $"owner={owner} setForeground={foregroundSet}(err={Marshal.GetLastWin32Error()})");
 
             if (!appended || owner == IntPtr.Zero)
             {
-                return false;
+                return 0;
             }
 
             // 托盘菜单的经典前置条件：先把属主推到前台再弹，否则点空白处菜单不会消失。
@@ -119,7 +145,7 @@ internal static class TrayMenu
             // 菜单关闭后补一条空消息，释放前台锁定（Raymond Chen 的经典 workaround）。
             PostMessageW(owner, WmNull, IntPtr.Zero, IntPtr.Zero);
 
-            return command == CommandExit;
+            return command;
         }
         finally
         {

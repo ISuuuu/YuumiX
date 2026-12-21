@@ -1327,5 +1327,9 @@
     "downloading": "下载中…",
     "unavailable": "不可用",
     "retry": "重试"
+  },
+  "tray": {
+    "openHome": "打开主页",
+    "exit": "退出"
   }
 }
