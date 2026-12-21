@@ -274,6 +274,7 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
         }
 
         long reqId = Interlocked.Increment(ref _currentSessionRequestId);
+        var (capturedGameId, capturedEpoch) = _stateStore.CaptureGameContext();
 
         try
         {
@@ -290,7 +291,8 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
                 return;
             }
 
-            if (reqId != Interlocked.Read(ref _currentSessionRequestId))
+            if (reqId != Interlocked.Read(ref _currentSessionRequestId) ||
+                !_stateStore.IsSameGameContext(capturedGameId, capturedEpoch))
             {
                 return;
             }
@@ -310,6 +312,7 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
             // 当前对局 gameId 检测：未经历本局选人（直连进游戏/大乱斗/中途启动）且 gameId 变化时，
             // 彻底清空上一局残留（含保留快照），防止旧快照污染新对局
             bool isSameLiveGame = HandleLiveGameIdTransition(liveGameId);
+            (capturedGameId, capturedEpoch) = _stateStore.CaptureGameContext();
 
             // InProgress 阶段 LCU 会把 gameflow 队伍精简（甚至只剩自己）：
             // 落盘有同 gameId 的完整快照且当前队伍更少时，先从快照恢复整局，后续合并保留更全的数据
@@ -362,6 +365,11 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
             teamOne = retried.Value.TeamOne;
             teamTwo = retried.Value.TeamTwo;
 
+            if (!_stateStore.IsSameGameContext(capturedGameId, capturedEpoch))
+            {
+                return;
+            }
+
             // 组队 ID 回填与 session 阵营缓存（对应旧版 fetchPremadeColors 的 teamParticipantId 回填）
             UpdateSessionTeams(teamOne, teamTwo);
 
@@ -383,6 +391,11 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
                 {
                     _logger?.LogInformation("脱敏对局阵营探测结果: {Side}", mapSide);
                 }
+            }
+
+            if (!_stateStore.IsSameGameContext(capturedGameId, capturedEpoch))
+            {
+                return;
             }
 
             GameInfoState stateBeforeBuild = _stateStore.CurrentState;
@@ -422,21 +435,27 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
             var colorsMy = TeamBuilder.ResolvePremadeColors(finalMy, latestState.PremadeColorsMy);
             var colorsTheir = TeamBuilder.ResolvePremadeColors(finalTheir, latestState.PremadeColorsTheir);
 
-            _stateStore.UpdateState(s => s with
+            if (!_stateStore.TryUpdateStateForGameContext(
+                    capturedGameId,
+                    capturedEpoch,
+                    s => s with
+                    {
+                        MyTeam = finalMy,
+                        TheirTeam = finalTheir,
+                        // 阵营仅在解析成功时写入（对应旧版 if (side) setMapSide(side)），未知时不覆盖既有值
+                        MapSide = side ?? s.MapSide,
+                        PlayerData = newPlayerData,
+                        PremadeColorsMy = colorsMy,
+                        PremadeColorsTheir = colorsTheir,
+                        ShouldShowContent = true,
+                        IsLoadingTeams = false,
+                        // 装配出真实队伍即脱离演示态：演示数据的 puuid 是占位值，不能用于跳转查询
+                        IsDemo = false,
+                        IsDemoData = false,
+                    }))
             {
-                MyTeam = finalMy,
-                TheirTeam = finalTheir,
-                // 阵营仅在解析成功时写入（对应旧版 if (side) setMapSide(side)），未知时不覆盖既有值
-                MapSide = side ?? s.MapSide,
-                PlayerData = newPlayerData,
-                PremadeColorsMy = colorsMy,
-                PremadeColorsTheir = colorsTheir,
-                ShouldShowContent = true,
-                IsLoadingTeams = false,
-                // 装配出真实队伍即脱离演示态：演示数据的 puuid 是占位值，不能用于跳转查询
-                IsDemo = false,
-                IsDemoData = false,
-            });
+                return;
+            }
 
             _ = LoadAllPlayersAsync(cancellationToken);
         }
@@ -513,6 +532,14 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
 
         if (isNewGame)
         {
+            lock (_sessionGate)
+            {
+                _champSelectTeamSnapshot = [];
+                _champSelectTheirTeamSnapshot = [];
+                _sessionAllyTeam = [];
+                _sessionEnemyTeam = [];
+            }
+
             _logger?.LogDebug("检测到全新对局 gameId={GameId}（上一局 savedId={SavedId}），彻底清空上一局数据", liveGameId, savedGameId);
             _snapshotCoordinator.Clear();
         }
@@ -622,6 +649,8 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
             return;
         }
 
+        var (capturedGameId, capturedEpoch) = _stateStore.CaptureGameContext();
+
         try
         {
             LcuResponse resp = await transport.SendAsync(
@@ -642,6 +671,11 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
             // 避免过渡帧把已锁定的英雄冲成 0（对应旧版 mergeSnapshot）
             lock (_sessionGate)
             {
+                if (!_stateStore.IsSameGameContext(capturedGameId, capturedEpoch))
+                {
+                    return;
+                }
+
                 _champSelectTeamSnapshot = GameInfoSessionParser.MergeChampSelectSnapshot(myTeam, _champSelectTeamSnapshot);
                 _champSelectTheirTeamSnapshot = GameInfoSessionParser.MergeChampSelectSnapshot(theirTeam, _champSelectTheirTeamSnapshot);
                 myTeam = _champSelectTeamSnapshot;
@@ -654,24 +688,35 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
             var colorsMy = PremadeAnalyzer.ComputePremadeColors(myTeam);
             var colorsTheir = PremadeAnalyzer.ComputePremadeColors(theirTeam);
 
-            _stateStore.UpdateState(s => s with
+            if (!_stateStore.TryUpdateStateForGameContext(
+                    capturedGameId,
+                    capturedEpoch,
+                    s => s with
+                    {
+                        MyTeam = myTeam,
+                        TheirTeam = theirTeam,
+                        PlayerData = newPlayerData,
+                        PremadeColorsMy = colorsMy,
+                        PremadeColorsTheir = colorsTheir,
+                        ShouldShowContent = true,
+                        IsLoadingTeams = false,
+                        // 装配出真实队伍即脱离演示态：演示数据的 puuid 是占位值，不能用于跳转查询
+                        IsDemo = false,
+                        IsDemoData = false,
+                    }))
             {
-                MyTeam = myTeam,
-                TheirTeam = theirTeam,
-                PlayerData = newPlayerData,
-                PremadeColorsMy = colorsMy,
-                PremadeColorsTheir = colorsTheir,
-                ShouldShowContent = true,
-                IsLoadingTeams = false,
-                // 装配出真实队伍即脱离演示态：演示数据的 puuid 是占位值，不能用于跳转查询
-                IsDemo = false,
-                IsDemoData = false,
-            });
+                return;
+            }
 
             if (myTeam.Count > 0)
             {
                 lock (_sessionGate)
                 {
+                    if (!_stateStore.IsSameGameContext(capturedGameId, capturedEpoch))
+                    {
+                        return;
+                    }
+
                     _champSelectSeenForGame = true;
                 }
             }
@@ -689,11 +734,20 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
                     currentState.CurrentSummonerId,
                     currentState.CurrentSummonerPuuid,
                     cancellationToken).ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(resolved))
+                // 仅当本轮对局代数未变化且仍处于活跃阶段时写回，防止上一局晚到结果污染新局阵营
+                if (!string.IsNullOrEmpty(resolved) &&
+                    _stateStore.TryUpdateStateForGameContext(
+                        capturedGameId,
+                        capturedEpoch,
+                        s => s.Phase.IsGameActive() ? s with { MapSide = resolved } : s))
                 {
                     _logger?.LogInformation("选人阶段阵营探测结果: {Side}", resolved);
-                    _stateStore.UpdateState(s => s with { MapSide = resolved });
                 }
+            }
+
+            if (!_stateStore.IsSameGameContext(capturedGameId, capturedEpoch))
+            {
+                return;
             }
 
             _ = LoadAllPlayersAsync(cancellationToken);
@@ -953,7 +1007,19 @@ public sealed class GameInfoService : IGameInfoService, IDisposable
         }
         else if (state.Status == LcuConnectionStatus.Disconnected)
         {
-            _stateStore.UpdateState(s => s with { Phase = GamePhase.None, ShouldShowContent = false, Error = null });
+            lock (_sessionGate)
+            {
+                _observedPhase = GamePhase.None;
+                _champSelectSeenForGame = false;
+                _champSelectTeamSnapshot = [];
+                _champSelectTheirTeamSnapshot = [];
+                _sessionAllyTeam = [];
+                _sessionEnemyTeam = [];
+            }
+
+            _liveClientEnricher.CancelPolling();
+            _matchExpander.StopGameEndedChain();
+            _stateStore.ResetOnDisconnect();
         }
     }
 

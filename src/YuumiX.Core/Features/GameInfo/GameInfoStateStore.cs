@@ -96,6 +96,8 @@ internal sealed class GameInfoStateStore
                     PlayerData = new Dictionary<string, GameInfoPlayer>(),
                     PremadeColorsMy = new Dictionary<string, int>(),
                     PremadeColorsTheir = new Dictionary<string, int>(),
+                    // 新对局必须清阵营，否则随后 LoadFromGameflowSessionAsync 会跳过重新探测并沿用旧阵营
+                    MapSide = null,
                     ShouldShowContent = true,
                     IsLoadingTeams = false,
                 };
@@ -118,6 +120,32 @@ internal sealed class GameInfoStateStore
         {
             _state = updater(_state) with { IsDemo = false };
             _stateStream.Publish(_state);
+        }
+    }
+
+    /// <summary>仅在对局上下文（gameId 与代数）未变化时原子更新并发布状态；无变化时跳过发布并返回 false。</summary>
+    internal bool TryUpdateStateForGameContext(
+        long? capturedGameId,
+        long capturedEpoch,
+        Func<GameInfoState, GameInfoState> updater)
+    {
+        lock (_gate)
+        {
+            if (!IsSameGameContextLocked(capturedGameId, capturedEpoch))
+            {
+                return false;
+            }
+
+            GameInfoState prev = _state;
+            GameInfoState next = updater(prev);
+            if (ReferenceEquals(next, prev))
+            {
+                return false;
+            }
+
+            _state = next with { IsDemo = false };
+            _stateStream.Publish(_state);
+            return true;
         }
     }
 
@@ -170,6 +198,32 @@ internal sealed class GameInfoStateStore
                 MapSide = null,
                 IsLoadingTeams = false,
                 ShouldShowContent = false,
+                IsDemo = false,
+                IsDemoData = false,
+            };
+            _stateStream.Publish(_state);
+        }
+    }
+
+    /// <summary>LCU 断线时原子重置对局上下文与内存态，避免重连后沿用上一局阶段与阵营。</summary>
+    internal void ResetOnDisconnect()
+    {
+        lock (_gate)
+        {
+            _currentGameId = null;
+            _gameEpoch++;
+            _state = _state with
+            {
+                Phase = GamePhase.None,
+                MyTeam = [],
+                TheirTeam = [],
+                PlayerData = new Dictionary<string, GameInfoPlayer>(),
+                PremadeColorsMy = new Dictionary<string, int>(),
+                PremadeColorsTheir = new Dictionary<string, int>(),
+                MapSide = null,
+                IsLoadingTeams = false,
+                ShouldShowContent = false,
+                Error = null,
                 IsDemo = false,
                 IsDemoData = false,
             };

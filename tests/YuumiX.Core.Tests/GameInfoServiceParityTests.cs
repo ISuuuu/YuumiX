@@ -78,6 +78,17 @@ public sealed class GameInfoServiceParityTests
 
         public GameInfoService Service { get; }
 
+        private sealed class EmptyProcessSource : ILcuProcessSource
+        {
+            public IReadOnlyList<LcuProcessInfo> FindClientProcesses() => [];
+            public bool IsProcessAlive(int processId) => false;
+        }
+
+        public LcuConnection Connection { get; } = new(
+            new LcuProcessFinder(new EmptyProcessSource()),
+            4,
+            null);
+
         public GameInfoTestEnv(AppConfig config, GameInfoSnapshotStore? snapshotStore = null)
         {
             var transport = new LcuHttpTransport(
@@ -95,15 +106,25 @@ public sealed class GameInfoServiceParityTests
                 new MasteryService(() => transport),
                 new FateService(() => transport),
                 config,
+                connection: Connection,
                 sgpService: Sgp,
                 snapshotStore: snapshotStore);
 
             Server.Handler = Handle;
         }
 
+        public string? PinDropSide { get; set; }
+
         private FakeResponse Handle(RecordedRequest req)
         {
             string path = req.Path;
+
+            if (path.EndsWith("pin-drop-notification", StringComparison.Ordinal))
+            {
+                return PinDropSide is null
+                    ? FakeResponse.NotFound()
+                    : FakeResponse.Ok($$"""{"mapSide":"{{PinDropSide}}"}""");
+            }
 
             if (path.EndsWith("current-summoner", StringComparison.Ordinal))
             {
@@ -159,6 +180,7 @@ public sealed class GameInfoServiceParityTests
         public async ValueTask DisposeAsync()
         {
             Service.Dispose();
+            Connection.Dispose();
             await Server.DisposeAsync();
         }
     }
@@ -978,6 +1000,160 @@ public sealed class GameInfoServiceParityTests
 
         Assert.Equal("blue", env.Service.CurrentState.MapSide);
         Assert.Equal(pinDropRequests, env.Server.Requests.Count(r => r.Path.EndsWith("pin-drop-notification", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task ChampSelect_AfterDisconnectAndReconnect_ClearsPreviousMapSideAndReprobes()
+    {
+        var config = new AppConfig();
+        await using var env = new GameInfoTestEnv(config);
+        env.Phase = "ChampSelect";
+        env.GameflowSession = null;
+        env.PinDropSide = "red";
+        env.ChampSelectSession = """
+        {
+            "isCustomGame": false,
+            "actions": [],
+            "myTeam": [
+                { "cellId": 5, "championId": 64, "championPickIntent": 0, "puuid": "p-me", "summonerId": 100 }
+            ],
+            "theirTeam": []
+        }
+        """;
+
+        await env.Service.RefreshStateAsync();
+        Assert.Equal("red", env.Service.CurrentState.MapSide);
+
+        // 断线应重置 _observedPhase 与 MapSide，避免重连后仍处于 ChampSelect 时跳过清理
+        env.Connection.States.Publish(new LcuConnectionState(LcuConnectionStatus.Disconnected, null, null));
+        Assert.Null(env.Service.CurrentState.MapSide);
+        Assert.Equal(GamePhase.None, env.Service.CurrentState.Phase);
+
+        env.PinDropSide = "blue";
+        env.ChampSelectSession = """
+        {
+            "isCustomGame": false,
+            "actions": [],
+            "myTeam": [
+                { "cellId": 0, "championId": 64, "championPickIntent": 0, "puuid": "p-me", "summonerId": 100 }
+            ],
+            "theirTeam": []
+        }
+        """;
+
+        await env.Service.RefreshStateAsync();
+        Assert.Equal("blue", env.Service.CurrentState.MapSide);
+    }
+
+    [Fact]
+    public void HandleLiveGameIdTransition_NewGame_ClearsPreviousMapSide()
+    {
+        var store = new GameInfoStateStore(null);
+        store.CurrentGameId = 1001;
+        store.SetStateUnconditional(s => s with { MapSide = "red" });
+
+        var (isNewGame, isSameLiveGame) = store.HandleLiveGameIdTransition(
+            liveGameId: 2002,
+            savedGameId: null,
+            champSelectSeenForGame: false);
+
+        Assert.True(isNewGame);
+        Assert.False(isSameLiveGame);
+        Assert.Null(store.CurrentState.MapSide);
+    }
+
+    private sealed class DelegatingLcuTransport(Func<LcuRequest, CancellationToken, Task<LcuResponse>> handler) : ILcuTransport
+    {
+        public Task<LcuResponse> SendAsync(LcuRequest request, CancellationToken cancellationToken = default)
+            => handler(request, cancellationToken);
+
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task ChampSelect_StaleResolveMapSideResponse_DoesNotOverwriteNextGame()
+    {
+        var game1PinStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var game1PinRelease = new TaskCompletionSource<LcuResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var game2PinStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var game2PinRelease = new TaskCompletionSource<LcuResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var phase = "ChampSelect";
+        var pinCallCount = 0;
+
+        var transport = new DelegatingLcuTransport(async (req, ct) =>
+        {
+            if (req.Path.EndsWith("current-summoner", StringComparison.Ordinal))
+            {
+                return new LcuResponse(200, ProfileJson("p-me", 100, 300));
+            }
+
+            if (req.Path.EndsWith("gameflow-phase", StringComparison.Ordinal))
+            {
+                return new LcuResponse(200, $"\"{phase}\"");
+            }
+
+            if (req.Path.EndsWith("/lol-champ-select/v1/session", StringComparison.Ordinal))
+            {
+                return new LcuResponse(200, """
+                {
+                    "isCustomGame": false,
+                    "actions": [],
+                    "myTeam": [
+                        { "cellId": 0, "championId": 64, "championPickIntent": 0, "puuid": "p-me", "summonerId": 100 }
+                    ],
+                    "theirTeam": []
+                }
+                """);
+            }
+
+            if (req.Path.EndsWith("pin-drop-notification", StringComparison.Ordinal))
+            {
+                var call = Interlocked.Increment(ref pinCallCount);
+                if (call == 1)
+                {
+                    game1PinStarted.TrySetResult();
+                    return await game1PinRelease.Task.WaitAsync(ct);
+                }
+
+                game2PinStarted.TrySetResult();
+                return await game2PinRelease.Task.WaitAsync(ct);
+            }
+
+            return new LcuResponse(404, string.Empty);
+        });
+
+        var config = new AppConfig();
+        config.Functions.EnableReserveGameinfo = true;
+        using var service = new GameInfoService(
+            () => transport,
+            new SummonerService(() => transport),
+            new MatchService(() => transport),
+            new CareerService(() => transport),
+            new MasteryService(() => transport),
+            new FateService(() => transport),
+            config);
+
+        // 第 1 局进入选人，卡在 pin-drop-notification 探测中
+        var game1Task = service.RefreshStateAsync();
+        await game1PinStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // 切回 Lobby 再进入第 2 局选人（递增代数并清空 MapSide）
+        phase = "Lobby";
+        await service.RefreshStateAsync();
+        phase = "ChampSelect";
+        var game2Task = service.RefreshStateAsync();
+        await game2PinStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Null(service.CurrentState.MapSide);
+
+        // 第 1 局晚到的 "red" 结果不得污染第 2 局尚为空的 MapSide
+        game1PinRelease.SetResult(new LcuResponse(200, """{"mapSide":"red"}"""));
+        await game1Task;
+        Assert.Null(service.CurrentState.MapSide);
+
+        // 第 2 局正常完成探测后应写入 "blue"
+        game2PinRelease.SetResult(new LcuResponse(200, """{"mapSide":"blue"}"""));
+        await game2Task;
+        Assert.Equal("blue", service.CurrentState.MapSide);
     }
 
     // ── 共用构造 ─────────────────────────────────────────────────────────
