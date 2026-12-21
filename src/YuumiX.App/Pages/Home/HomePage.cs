@@ -557,6 +557,12 @@ public sealed class HomePage : Component
             i18n.T("home.toolsDesc", "自动接受、自动选人与实用工具"),
             () => nav.Navigate(new AppRoute.ToolsRoute()));
 
+        var tileAramData = QuickAccessTile(
+            Icons.Lightning,
+            i18n.T("home.aramDataTitle", "海克斯出装"),
+            i18n.T("home.aramDataDesc", "海克斯大乱斗强化与出装推荐"),
+            () => AramDataWindowHost.ShowOrActivate());
+
         var grid = (Grid(
             [GridSize.Star(), GridSize.Star(), GridSize.Star()],
             [GridSize.Auto, GridSize.Auto],
@@ -564,7 +570,8 @@ public sealed class HomePage : Component
             tileSearch.Grid(row: 0, column: 1),
             tileGameInfo.Grid(row: 0, column: 2),
             tileOpgg.Grid(row: 1, column: 0),
-            tileTools.Grid(row: 1, column: 1)
+            tileTools.Grid(row: 1, column: 1),
+            tileAramData.Grid(row: 1, column: 2)
         ) with
         {
             RowSpacing = 12,
