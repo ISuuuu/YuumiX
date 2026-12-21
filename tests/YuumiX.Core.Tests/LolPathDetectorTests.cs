@@ -102,6 +102,94 @@ public sealed class LolPathDetectorTests : IDisposable
     }
 
     [Fact]
+    public void ResolveFromClientExecutable_PrefersTclsClientOverRootLeagueClient()
+    {
+        string root = Path.Combine(_tempDir, "cn-tcls");
+        string sub = Path.Combine(root, "LeagueClient");
+        string tcls = Path.Combine(root, "TCLS");
+        Directory.CreateDirectory(sub);
+        Directory.CreateDirectory(tcls);
+        File.WriteAllText(Path.Combine(root, "LeagueClient.exe"), "stub");
+        File.WriteAllText(Path.Combine(tcls, "client.exe"), "stub");
+        File.WriteAllText(Path.Combine(sub, "LeagueClientUx.exe"), "stub");
+
+        string? resolved = LolPathDetector.ResolveInstallDirectoryFromClientExecutable(
+            Path.Combine(sub, "LeagueClientUx.exe"));
+
+        Assert.Equal(LolPathDetector.NormalizePath(tcls), resolved);
+    }
+
+    [Fact]
+    public void ResolveFromClientExecutable_PrefersTclsClientOverSiblingLeagueClientAndParentClient()
+    {
+        string root = Path.Combine(_tempDir, "cn-tcls-priority");
+        string sub = Path.Combine(root, "LeagueClient");
+        string tcls = Path.Combine(root, "TCLS");
+        Directory.CreateDirectory(sub);
+        Directory.CreateDirectory(tcls);
+        File.WriteAllText(Path.Combine(sub, "LeagueClient.exe"), "stub");
+        File.WriteAllText(Path.Combine(sub, "LeagueClientUx.exe"), "stub");
+        File.WriteAllText(Path.Combine(root, "Client.exe"), "stub");
+        File.WriteAllText(Path.Combine(tcls, "client.exe"), "stub");
+
+        string? resolved = LolPathDetector.ResolveInstallDirectoryFromClientExecutable(
+            Path.Combine(sub, "LeagueClientUx.exe"));
+
+        Assert.Equal(LolPathDetector.NormalizePath(tcls), resolved);
+    }
+
+    [Fact]
+    public void ResolveFromClientExecutable_PrefersParentClientExeOverInnerLeagueClientExe()
+    {
+        string root = Path.Combine(_tempDir, "client-over-leagueclient");
+        string sub = Path.Combine(root, "LeagueClient");
+        Directory.CreateDirectory(sub);
+        File.WriteAllText(Path.Combine(sub, "LeagueClient.exe"), "stub");
+        File.WriteAllText(Path.Combine(sub, "LeagueClientUx.exe"), "stub");
+        File.WriteAllText(Path.Combine(root, "client.exe"), "stub");
+
+        string? resolved = LolPathDetector.ResolveInstallDirectoryFromClientExecutable(
+            Path.Combine(sub, "LeagueClientUx.exe"));
+
+        Assert.Equal(LolPathDetector.NormalizePath(root), resolved);
+    }
+
+    [Fact]
+    public void ResolveFromClientExecutable_EmptyTclsDir_FallsBackToLeagueClientDir()
+    {
+        string root = Path.Combine(_tempDir, "empty-tcls");
+        string sub = Path.Combine(root, "LeagueClient");
+        Directory.CreateDirectory(sub);
+        Directory.CreateDirectory(Path.Combine(root, "TCLS"));
+        File.WriteAllText(Path.Combine(root, "LeagueClient.exe"), "stub");
+        File.WriteAllText(Path.Combine(sub, "LeagueClientUx.exe"), "stub");
+
+        string? resolved = LolPathDetector.ResolveInstallDirectoryFromClientExecutable(
+            Path.Combine(sub, "LeagueClientUx.exe"));
+
+        Assert.Equal(LolPathDetector.NormalizePath(root), resolved);
+    }
+
+    [Fact]
+    public void DetectLolPath_RunningProcess_PrefersTclsDirectory()
+    {
+        string root = Path.Combine(_tempDir, "proc-tcls");
+        string sub = Path.Combine(root, "LeagueClient");
+        string tcls = Path.Combine(root, "TCLS");
+        Directory.CreateDirectory(sub);
+        Directory.CreateDirectory(tcls);
+        File.WriteAllText(Path.Combine(root, "LeagueClient.exe"), "stub");
+        File.WriteAllText(Path.Combine(tcls, "Client.exe"), "stub");
+        File.WriteAllText(Path.Combine(sub, "LeagueClientUx.exe"), "stub");
+
+        var detector = new LolPathDetector(
+            new FakeRegistry(),
+            new FakeProcesses { ExePath = Path.Combine(sub, "LeagueClientUx.exe") });
+
+        Assert.Equal(LolPathDetector.NormalizePath(tcls), detector.DetectLolPath());
+    }
+
+    [Fact]
     public void ResolveFromClientExecutable_WithoutClientExe_FallsBackToGrandparent()
     {
         string root = Path.Combine(_tempDir, "bare");

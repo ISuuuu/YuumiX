@@ -242,8 +242,10 @@ public sealed class LolPathDetector
     }
 
     /// <summary>
-    /// 从 LeagueClientUx 的 exe 路径回溯安装目录：逐级向上找包含客户端主程序的目录；
-    /// 找不到时兜底返回 exe 的上两级（旧实现同款）。
+    /// 从 LeagueClientUx 的 exe 路径回溯安装目录：
+    /// 逐级向上优先命中包含 <c>client.exe</c> / <c>Client.exe</c> 的 <c>TCLS</c> 目录或当前目录，
+    /// 仅在全程未命中时回退到包含 <c>LeagueClient.exe</c> 的目录，避免国服误命中根目录启动失败；
+    /// 均找不到时兜底返回 exe 的上两级（与 Yuumi 实现对齐）。
     /// </summary>
     internal static string? ResolveInstallDirectoryFromClientExecutable(string? exePath)
     {
@@ -252,19 +254,39 @@ public sealed class LolPathDetector
             return null;
         }
 
-        string? dir = Path.GetDirectoryName(Path.GetFullPath(exePath));
+        string fullPath = Path.GetFullPath(exePath);
+        string? dir = Path.GetDirectoryName(fullPath);
+        string? fallbackDir = null;
         while (dir is not null)
         {
-            if (DirectoryContainsClientExecutable(dir))
+            // 国服优先返回 TCLS 目录（其下为可正常启动的 client.exe），
+            // 避免命中根目录下的 LeagueClient.exe 导致启动失败
+            string tclsDir = Path.Combine(dir, "TCLS");
+            if (DirectoryContainsClientLauncher(tclsDir))
+            {
+                return NormalizePath(tclsDir);
+            }
+
+            if (DirectoryContainsClientLauncher(dir))
             {
                 return NormalizePath(dir);
+            }
+
+            if (fallbackDir is null && File.Exists(Path.Combine(dir, "LeagueClient.exe")))
+            {
+                fallbackDir = dir;
             }
 
             dir = Path.GetDirectoryName(dir);
         }
 
+        if (fallbackDir is not null)
+        {
+            return NormalizePath(fallbackDir);
+        }
+
         // 兜底：返回 exe 的上两级
-        string? parent = Path.GetDirectoryName(Path.GetFullPath(exePath));
+        string? parent = Path.GetDirectoryName(fullPath);
         if (parent is not null)
         {
             string? root = Path.GetDirectoryName(parent);
@@ -277,11 +299,10 @@ public sealed class LolPathDetector
         return null;
     }
 
-    /// <summary>目录下是否存在客户端主程序（LeagueClient.exe / Client.exe / client.exe）。</summary>
-    internal static bool DirectoryContainsClientExecutable(string dir) =>
-        File.Exists(Path.Combine(dir, "LeagueClient.exe"))
-        || File.Exists(Path.Combine(dir, "Client.exe"))
-        || File.Exists(Path.Combine(dir, "client.exe"));
+    /// <summary>目录下是否存在可正常启动的 client.exe / Client.exe。</summary>
+    private static bool DirectoryContainsClientLauncher(string dir) =>
+        File.Exists(Path.Combine(dir, "client.exe"))
+        || File.Exists(Path.Combine(dir, "Client.exe"));
 
     /// <summary>
     /// 国服适配：归一化后的安装目录下存在 <c>TCLS</c> 子目录时返回 TCLS 目录
