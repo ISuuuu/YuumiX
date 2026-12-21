@@ -325,30 +325,47 @@ public sealed class PlayerMatchColumnView : Component<PlayerMatchColumnProps>
             statsBox = kdaLine;
         }
 
-        string resultColor = m.Remake
-            ? palette.RemakeText
-            : (m.Win ? palette.WinText : palette.LoseText);
-        string resultShort = m.Remake
-            ? (isEn ? "R" : "重")
-            : (m.Win ? (isEn ? "W" : "胜") : (isEn ? "L" : "负"));
         string resultFull = m.Remake
             ? (isEn ? "Remake" : "重开")
             : (m.Win ? (isEn ? "Victory" : "胜利") : (isEn ? "Defeat" : "失败"));
 
-        var resultLabel = Caption(resultShort)
-            .Foreground(resultColor)
-            .HAlign(HorizontalAlignment.Right)
-            .VAlign(VerticalAlignment.Center);
+        // 全部战绩（10 列）单卡宽度紧凑且背景/边框色已标识胜负，不再渲染右侧胜负文字，释放空间给 KDA。
+        Element mainRow;
+        if (isTenCol)
+        {
+            mainRow = Grid(
+                [GridSize.Auto, GridSize.Star()],
+                [GridSize.Auto],
+                [
+                    champIconWithLevel.Grid(row: 0, column: 0).Margin(0, 0, 4, 0).VAlign(VerticalAlignment.Center),
+                    statsBox.Grid(row: 0, column: 1).VAlign(VerticalAlignment.Center),
+                ]
+            );
+        }
+        else
+        {
+            string resultColor = m.Remake
+                ? palette.RemakeText
+                : (m.Win ? palette.WinText : palette.LoseText);
+            string resultShort = m.Remake
+                ? (isEn ? "R" : "重")
+                : (m.Win ? (isEn ? "W" : "胜") : (isEn ? "L" : "负"));
 
-        var mainRow = Grid(
-            [GridSize.Auto, GridSize.Star(), GridSize.Auto],
-            [GridSize.Auto],
-            [
-                champIconWithLevel.Grid(row: 0, column: 0).Margin(0, 0, 4, 0).VAlign(VerticalAlignment.Center),
-                statsBox.Grid(row: 0, column: 1).VAlign(VerticalAlignment.Center),
-                resultLabel.Grid(row: 0, column: 2).Margin(4, 0, 0, 0),
-            ]
-        );
+            var resultLabel = Caption(resultShort)
+                .Foreground(resultColor)
+                .HAlign(HorizontalAlignment.Right)
+                .VAlign(VerticalAlignment.Center);
+
+            mainRow = Grid(
+                [GridSize.Auto, GridSize.Star(), GridSize.Auto],
+                [GridSize.Auto],
+                [
+                    champIconWithLevel.Grid(row: 0, column: 0).Margin(0, 0, 4, 0).VAlign(VerticalAlignment.Center),
+                    statsBox.Grid(row: 0, column: 1).VAlign(VerticalAlignment.Center),
+                    resultLabel.Grid(row: 0, column: 2).Margin(4, 0, 0, 0),
+                ]
+            );
+        }
 
         // 旧版 `.col-match`：`flex-direction: column; justify-content: space-between`——
         // 顶部信息贴顶、KDA/头像行贴底，卡片被均分拉高时中间留白自然产生。
