@@ -84,8 +84,7 @@ internal static class ChallengePreferencesView
                 .Width(220)
                 .AutomationName("称号ID输入框"),
             Button("保存装配", onSavePreferences)
-                .Background(Theme.Accent)
-                .Foreground(Theme.Ref("TextOnAccentFillColorPrimaryBrush"))
+                .AccentButton()
                 .AutomationName("保存装配按钮"),
             Caption($"已选勋章: {selectedChallengeIds.Count}/3")
                 .Foreground(Theme.SecondaryText)
@@ -108,26 +107,30 @@ internal static class ChallengePreferencesView
             var badgeItems = filtered.Select(b =>
             {
                 bool isSelected = selectedChallengeIds.Contains(b.Id);
-                var checkText = Caption(isSelected ? "☑" : "☐")
+                Element checkBoxVisual = (isSelected
+                    ? Border(
+                        Caption(Icons.CheckMark)
+                            .FontFamily(Icons.FontFamily)
+                            .Foreground(Theme.Ref("TextOnAccentFillColorPrimaryBrush"))
+                            .HAlign(HorizontalAlignment.Center)
+                            .VAlign(VerticalAlignment.Center))
+                        .Background(Theme.Accent)
+                    : Border(Empty())
+                        .Background(Theme.Ref("SubtleFillColorTransparentBrush"))
+                        .WithBorder(Theme.ControlStroke, 1))
+                    .Width(16)
+                    .Height(16)
+                    .CornerRadius(YuumiTheme.ControlRadius)
                     .Margin(new Thickness(0, 0, 8, 0))
                     .VAlign(VerticalAlignment.Center)
                     .Grid(row: 0, column: 0);
-
-                if (isSelected)
-                {
-                    checkText = checkText.Foreground(Theme.Accent);
-                }
-                else
-                {
-                    checkText = checkText.Foreground(Theme.SecondaryText);
-                }
 
                 return Button(
                     Grid(
                         [GridSize.Auto, GridSize.Star(), GridSize.Auto],
                         [GridSize.Auto],
                         [
-                            checkText,
+                            checkBoxVisual,
                             VStack(2,
                                 Caption(b.Name),
                                 Caption(b.Description)
@@ -153,13 +156,24 @@ internal static class ChallengePreferencesView
                 .Padding(8, 4)
                 .HAlign(HorizontalAlignment.Stretch)
                 .HorizontalContentAlignment(HorizontalAlignment.Stretch)
+                .Resources(resources => resources
+                    .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+                    .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+                    .Set("ButtonBorderBrushPointerOver", isSelected ? Theme.Accent : Theme.Ref("SubtleFillColorTransparentBrush"))
+                    .Set("ButtonBorderBrushPressed", isSelected ? Theme.Accent : Theme.Ref("SubtleFillColorTransparentBrush")))
                 .AutomationName($"选择勋章_{b.Name}");
             }).ToArray();
 
             badgeList = Border(
-                ScrollViewer(
+                (ScrollViewer(
                     VStack(4, badgeItems)
-                ).Height(240)
+                ) with
+                {
+                    HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+                })
+                .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+                .IsTabStop(true)
+                .Height(240)
             )
             .Padding(4)
             .CornerRadius(YuumiTheme.OverlayRadius)

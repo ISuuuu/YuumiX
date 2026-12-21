@@ -500,7 +500,6 @@ public sealed class SavedPlayersPage : Component
                         motionNonce,
                         !loading && players.Count > 0),
                     reducedMotion || highContrast)
-                    .Padding(new Thickness(24, 0, 24, 16))
                     .Grid(row: 2),
                 pendingDelete is { } target
                     ? ConfirmationDialog.Render(

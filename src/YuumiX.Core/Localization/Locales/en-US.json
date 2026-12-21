@@ -373,7 +373,7 @@
     "friendFilter360": "No games in over 360 days",
     "friendFilter90": "No games in over 90 days",
     "friendFilterNever": "Never played (0 games)",
-    "friendFilterHidden": "🔒 Match history hidden (protected)",
+    "friendFilterHidden": "Match history hidden (protected)",
     "friendFilterAll": "All friends",
     "friendSearchPlaceholder": "Search friend name, Riot ID, or note...",
     "friendScanning": "Scanning ({completed}/{total})",

@@ -43,7 +43,7 @@ internal static class FriendCleanerView
             i18n.T("tools.friendFilter360", "超过 360 天未打游戏"),
             i18n.T("tools.friendFilter90", "超过 90 天未打游戏"),
             i18n.T("tools.friendFilterNever", "从未打过游戏 (0场)"),
-            i18n.T("tools.friendFilterHidden", "🔒 战绩已隐藏 (安全保护)"),
+            i18n.T("tools.friendFilterHidden", "战绩已隐藏 (安全保护)"),
             i18n.T("tools.friendFilterAll", "全部好友"),
         };
         var filtered = FilterFriends(allFriends, searchQuery, filterIndex);
@@ -106,9 +106,15 @@ internal static class FriendCleanerView
         {
             var rows = filtered.Select(entry => RenderFriendRow(entry, selectedIds.Contains(entry.Friend.Id), onToggleSelect, palette)).ToArray();
             friendList = Border(
-                ScrollViewer(
+                (ScrollViewer(
                     VStack(4, rows)
-                ).Height(320)
+                ) with
+                {
+                    HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+                })
+                .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+                .IsTabStop(true)
+                .Height(320)
             )
             .CornerRadius(YuumiTheme.OverlayRadius)
             .Background(Theme.Ref("LayerFillColorDefaultBrush"))

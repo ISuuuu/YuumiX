@@ -45,14 +45,14 @@ internal static class SavedPlayersVisuals
 
         var actions = HStack(
             8,
-            Button(Body(refreshBtnText), onRefresh)
+            Button(refreshBtnText, onRefresh)
                 .AutomationName(refreshBtnText)
                 .IsEnabled(!isRefreshing)
                 .Padding(12, 5),
-            Button(Body(importBtnText), onImport)
+            Button(importBtnText, onImport)
                 .AutomationName(importBtnText)
                 .Padding(12, 5),
-            Button(Body(exportBtnText), onExport)
+            Button(exportBtnText, onExport)
                 .AutomationName(exportBtnText)
                 .Padding(12, 5)
         );
@@ -187,13 +187,14 @@ internal static class SavedPlayersVisuals
                     BodyStrong($"未找到与 “{committedSearch}” 相关的玩家")
                         .Foreground(Theme.SecondaryText)
                         .HorizontalAlignment(HorizontalAlignment.Center),
-                    Button(Body("清空搜索条件"), onClearSearch)
+                    Button("清空搜索条件", onClearSearch)
                         .Padding(12, 5)
                         .HorizontalAlignment(HorizontalAlignment.Center)
                         .AutomationName("清空搜索条件")
                 )
                 .HorizontalAlignment(HorizontalAlignment.Center)
-                .VerticalAlignment(VerticalAlignment.Center);
+                .VerticalAlignment(VerticalAlignment.Center)
+                .Padding(new Thickness(24, 0, 24, 48));
             }
 
             return VStack(
@@ -206,7 +207,8 @@ internal static class SavedPlayersVisuals
                     .HorizontalAlignment(HorizontalAlignment.Center)
             )
             .HorizontalAlignment(HorizontalAlignment.Center)
-            .VerticalAlignment(VerticalAlignment.Center);
+            .VerticalAlignment(VerticalAlignment.Center)
+            .Padding(new Thickness(24, 0, 24, 48));
         }
 
         var cards = players.Select(p => SavedPlayerCard.Render(
@@ -251,9 +253,17 @@ internal static class SavedPlayersVisuals
             cards.Add(footerSentinel);
         }
 
-        return ScrollViewer(
-            VStack(cards.ToArray()).Spacing(8)
-        )
+        return (ScrollViewer(
+            VStack(cards.ToArray())
+                .Spacing(8)
+                .HAlign(HorizontalAlignment.Stretch)
+                .Padding(new Thickness(24, 0, 24, 48))
+        ) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true)
         // .Set 仅捕获控件引用供页面读滚动偏移，不写任何属性（控件走池回收，属性写入须走修饰符）；
         // Set 每次重渲染重放，池化换控件后引用也随之刷新。
         .Set(sv => scrollerRef.Current = sv)
@@ -311,6 +321,15 @@ internal static class SavedPlayersVisuals
                 .CornerRadius(YuumiTheme.OverlayRadius);
         }
 
-        return ScrollViewer(VStack(cards).Spacing(8));
+        return (ScrollViewer(
+            VStack(cards)
+                .Spacing(8)
+                .HAlign(HorizontalAlignment.Stretch)
+                .Padding(new Thickness(24, 0, 24, 48))) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true);
     }
 }

@@ -22,6 +22,24 @@ public static class ButtonStyleExtensions
             .Set("ButtonBorderBrushDisabled", Theme.Ref("SubtleFillColorTransparentBrush")));
 
     /// <summary>
+    /// 警示语义幽灵按钮（删除、清空等）：在单次 Resources 覆写中合并透明背景/边框与警示前景色，
+    /// 避免在 <see cref="GhostButton"/> 后二次调用 Resources 覆盖透明边框资源导致退化为灰框按钮。
+    /// </summary>
+    public static ButtonElement GhostCriticalButton(this ButtonElement button) =>
+        button
+            .Foreground(Theme.SystemCritical)
+            .Resources(static resources => resources
+                .Set("ButtonBackground", Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Set("ButtonBackgroundPointerOver", Theme.Ref("SubtleFillColorSecondaryBrush"))
+                .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+                .Set("ButtonBorderBrush", Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Set("ButtonBorderBrushPointerOver", Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Set("ButtonBorderBrushPressed", Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Set("ButtonBorderBrushDisabled", Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Set("ButtonForegroundPointerOver", Theme.SystemCritical)
+                .Set("ButtonForegroundPressed", Theme.SystemCritical));
+
+    /// <summary>
     /// 双态切换按钮（Tab、筛选按钮等「选中态由 isSelected 驱动」的场景）的指针态资源：
     /// 选中时走强调色体系（AccentButton*），未选中时保持系统默认按钮的指针态。
     /// 必须用资源覆写而非本地 Background/Foreground 提供悬停反馈——

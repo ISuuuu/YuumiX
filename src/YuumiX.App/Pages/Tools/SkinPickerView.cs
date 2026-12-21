@@ -59,15 +59,23 @@ internal static class SkinPickerView
 
         Element carouselControls = HStack(8,
             Button(Caption(Icons.ChevronLeft).FontFamily(Icons.FontFamily), () => onSelectSkinIndex(prevIdx))
-                .Padding(8, 4)
-                .Background(Theme.Ref("SubtleFillColorTransparentBrush"))
+                .GhostButton()
+                .CornerRadius(YuumiTheme.ControlRadius)
+                .Width(32)
+                .Height(32)
+                .Padding(new Thickness(0))
+                .ToolTip("上一款皮肤")
                 .AutomationName("上一款皮肤"),
             Caption($"{activeSkinIndex + 1} / {skins.Count}")
                 .Foreground(Theme.SecondaryText)
                 .VAlign(VerticalAlignment.Center),
             Button(Caption(Icons.ChevronRight).FontFamily(Icons.FontFamily), () => onSelectSkinIndex(nextIdx))
-                .Padding(8, 4)
-                .Background(Theme.Ref("SubtleFillColorTransparentBrush"))
+                .GhostButton()
+                .CornerRadius(YuumiTheme.ControlRadius)
+                .Width(32)
+                .Height(32)
+                .Padding(new Thickness(0))
+                .ToolTip("下一款皮肤")
                 .AutomationName("下一款皮肤")
         ).VAlign(VerticalAlignment.Center);
 
@@ -85,8 +93,7 @@ internal static class SkinPickerView
                     carouselControls.Margin(new Thickness(12, 0, 12, 0)).Grid(row: 0, column: 1),
 
                     Button("应用此背景", () => onApplySkin(activeSkin.Id))
-                        .Background(Theme.Accent)
-                        .Foreground(Theme.Ref("TextOnAccentFillColorPrimaryBrush"))
+                        .AccentButton()
                         .AutomationName("应用当前皮肤背景")
                         .VAlign(VerticalAlignment.Center)
                         .Grid(row: 0, column: 2),
@@ -116,12 +123,23 @@ internal static class SkinPickerView
             .BorderBrush(Theme.Accent)
             .Padding(8, 4)
             .CornerRadius(YuumiTheme.ControlRadius)
+            .Resources(resources => resources
+                .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+                .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+                .Set("ButtonBorderBrushPointerOver", isCurrent ? Theme.Accent : Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Set("ButtonBorderBrushPressed", isCurrent ? Theme.Accent : Theme.Ref("SubtleFillColorTransparentBrush")))
             .AutomationName($"选择皮肤_{skin.Name}");
         }).ToArray();
 
-        Element skinList = ScrollViewer(
+        Element skinList = (ScrollViewer(
             VStack(4, skinCards)
-        ).Height(180);
+        ) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true)
+        .Height(180);
 
         return VStack(0,
             searchBar,

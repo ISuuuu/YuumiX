@@ -1,10 +1,10 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools;
 
@@ -46,10 +46,15 @@ internal static class SpellPickerView
         )
         .Background(activeSlot == 0 ? Theme.Ref("LayerFillColorDefaultBrush") : Theme.Ref("CardBackgroundFillColorDefaultBrush"))
         .BorderBrush(activeSlot == 0 ? Theme.Accent : Theme.ControlStroke)
-        .BorderThickness(activeSlot == 0 ? 1.5 : 1)
+        .BorderThickness(activeSlot == 0 ? 2 : 1)
         .CornerRadius(YuumiTheme.OverlayRadius)
         .Padding(12, 6)
         .Margin(new Thickness(0, 0, 12, 0))
+        .Resources(resources => resources
+            .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+            .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+            .Set("ButtonBorderBrushPointerOver", activeSlot == 0 ? Theme.Accent : Theme.ControlStroke)
+            .Set("ButtonBorderBrushPressed", activeSlot == 0 ? Theme.Accent : Theme.ControlStroke))
         .AutomationName("D键技能槽位");
 
         Element fSlot = Button(
@@ -62,9 +67,14 @@ internal static class SpellPickerView
         )
         .Background(activeSlot == 1 ? Theme.Ref("LayerFillColorDefaultBrush") : Theme.Ref("CardBackgroundFillColorDefaultBrush"))
         .BorderBrush(activeSlot == 1 ? Theme.Accent : Theme.ControlStroke)
-        .BorderThickness(activeSlot == 1 ? 1.5 : 1)
+        .BorderThickness(activeSlot == 1 ? 2 : 1)
         .CornerRadius(YuumiTheme.OverlayRadius)
         .Padding(12, 6)
+        .Resources(resources => resources
+            .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+            .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+            .Set("ButtonBorderBrushPointerOver", activeSlot == 1 ? Theme.Accent : Theme.ControlStroke)
+            .Set("ButtonBorderBrushPressed", activeSlot == 1 ? Theme.Accent : Theme.ControlStroke))
         .AutomationName("F键技能槽位");
 
         var slotPrompt = activeSlot == 0
@@ -105,17 +115,30 @@ internal static class SpellPickerView
                 )
                 .Background(isCurrent ? Theme.Ref("LayerFillColorDefaultBrush") : Theme.Ref("SubtleFillColorTransparentBrush"))
                 .BorderBrush(isCurrent ? Theme.Accent : Theme.ControlStroke)
-                .BorderThickness(isCurrent ? 1.5 : 1)
+                .BorderThickness(isCurrent ? 2 : 1)
                 .CornerRadius(YuumiTheme.OverlayRadius)
                 .Padding(8, 4)
                 .Margin(new Thickness(0, 0, 6, 6))
+                .Resources(resources => resources
+                    .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+                    .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+                    .Set("ButtonBorderBrushPointerOver", isCurrent ? Theme.Accent : Theme.ControlStroke)
+                    .Set("ButtonBorderBrushPressed", isCurrent ? Theme.Accent : Theme.ControlStroke))
                 .AutomationName($"选择技能_{spell.Name}")
             );
         }
 
-        var spellGrid = ScrollViewer(
+        var spellGrid = (ScrollViewer(
             HStack(0, items.ToArray())
-        ).Height(44);
+        ) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Auto)
+        .VerticalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true)
+        .Height(48);
 
         return VStack(0,
             slotsHeader,

@@ -373,7 +373,7 @@
     "friendFilter360": "超过 360 天未打游戏",
     "friendFilter90": "超过 90 天未打游戏",
     "friendFilterNever": "从未打过游戏 (0场)",
-    "friendFilterHidden": "🔒 战绩已隐藏 (安全保护)",
+    "friendFilterHidden": "战绩已隐藏 (安全保护)",
     "friendFilterAll": "全部好友",
     "friendSearchPlaceholder": "搜索好友昵称、Riot ID 或备注...",
     "friendScanning": "扫描中 ({completed}/{total})",

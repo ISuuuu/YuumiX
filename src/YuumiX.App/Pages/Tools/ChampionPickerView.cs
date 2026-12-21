@@ -59,6 +59,7 @@ internal static class ChampionPickerView
                                 .CornerRadius(YuumiTheme.ControlRadius)
                                 .Padding(4, 2)
                                 .Foreground(Theme.SecondaryText)
+                                .ToolTip($"移除 {name}")
                                 .AutomationName($"移除_{name}")
                         )
                     )
@@ -79,13 +80,9 @@ internal static class ChampionPickerView
                         .Foreground(Theme.SecondaryText)
                         .VAlign(VerticalAlignment.Center),
                     Button(Caption(i18n?.T("tools.clearBtn", "清空全部") ?? "清空全部"), onClearSelection)
-                        .GhostButton()
+                        .GhostCriticalButton()
                         .CornerRadius(YuumiTheme.ControlRadius)
                         .Padding(6, 2)
-                        .Foreground(Theme.Ref("SystemFillColorCriticalBrush"))
-                        .Resources(static resources => resources
-                            .Set("ButtonForegroundPointerOver", Theme.Ref("SystemFillColorCriticalBrush"))
-                            .Set("ButtonForegroundPressed", Theme.Ref("SystemFillColorCriticalBrush")))
                         .AutomationName("清空已选英雄")
                 ),
                 HStack(6, selectedChips.ToArray())
@@ -177,7 +174,13 @@ internal static class ChampionPickerView
             with
         { Layout = tileLayout };
 
-        var candidateView = ScrollViewer(grid).Height(180);
+        var candidateView = (ScrollViewer(grid) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true)
+        .Height(180);
 
         return VStack(0,
             selectedSection,
@@ -208,7 +211,7 @@ internal static class ChampionPickerView
         .Padding(4, 4)
         .Background(isSelected ? Theme.Ref("LayerFillColorDefaultBrush") : Theme.Ref("SubtleFillColorTransparentBrush"))
         .BorderBrush(isSelected ? Theme.Accent : Theme.ControlStroke)
-        .BorderThickness(isSelected ? 1.5 : 1)
+        .BorderThickness(isSelected ? 2 : 1)
         .CornerRadius(YuumiTheme.OverlayRadius)
         .Resources(resources => resources
             .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)

@@ -53,7 +53,7 @@ internal static class SavedPlayerCard
             [GridSize.Star(), GridSize.Auto],
             [GridSize.Auto],
             [
-                BodyStrong(player.SummonerName)
+                Body(player.SummonerName)
                     .TextTrimming(TextTrimming.CharacterEllipsis)
                     .WithToolTip(TextBlock(player.SummonerName))
                     .Grid(row: 0, column: 0),
@@ -136,7 +136,7 @@ internal static class SavedPlayerCard
                 .VerticalAlignment(VerticalAlignment.Center)
                 .Margin(0, 0, 12, 0),
 
-            Button(Body(editTagText), () =>
+            Button(editTagText, () =>
             {
                 setEditingTag(player.Tag ?? string.Empty);
                 setEditingPuuid(player.Puuid);
@@ -146,21 +146,24 @@ internal static class SavedPlayerCard
             .AutomationName(editTagText)
             .Padding(8, 4),
 
-            Button(Body(deleteText), onRequestDelete)
-                .GhostButton()
+            Button(deleteText, onRequestDelete)
+                .GhostCriticalButton()
                 .CornerRadius(YuumiTheme.ControlRadius)
                 .AutomationName(deleteText)
-                .Padding(8, 4)
-                .Foreground(palette.LoseAccent)
-                .Resources(resources => resources
-                    .Set("ButtonForegroundPointerOver", palette.LoseAccent)
-                    .Set("ButtonForegroundPressed", palette.LoseAccent)),
+                .Padding(8, 4),
 
-            Button(Body(isExpanded ? "▾" : "▸"), onToggle)
+            Button(
+                Caption(isExpanded ? Icons.ChevronDown : Icons.ChevronRight)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.SecondaryText),
+                onToggle)
                 .GhostButton()
                 .CornerRadius(YuumiTheme.ControlRadius)
-                .AutomationName("展开或折叠对局历史")
-                .Padding(8, 4)
+                .Width(32)
+                .Height(32)
+                .Padding(new Thickness(0))
+                .ToolTip(isExpanded ? "收起对局历史" : "展开对局历史")
+                .AutomationName(isExpanded ? "收起对局历史" : "展开对局历史")
         )
         .VerticalAlignment(VerticalAlignment.Center);
 
@@ -206,12 +209,12 @@ internal static class SavedPlayerCard
                 )
                 .AutomationName("编辑玩家标记")
                 .Width(260)
-                .MinHeight(30),
+                .Height(32),
                 Button(i18n?.T("savedPlayersPage.tagSave", "保存") ?? "保存", onSaveTag)
                     .AutomationName("保存")
                     .Padding(12, 4)
                     .AccentButton(),
-                Button(Body(i18n?.T("savedPlayersPage.tagCancel", "取消") ?? "取消"), () => setEditingPuuid(null))
+                Button(i18n?.T("savedPlayersPage.tagCancel", "取消") ?? "取消", () => setEditingPuuid(null))
                     .AutomationName("取消")
                     .Padding(12, 4)
             )
@@ -255,7 +258,7 @@ internal static class SavedPlayerCard
                     gameRows.Add(
                         HStack(
                             8,
-                            Button(Body(i18n?.T("savedPlayersPage.loadMore", "加载更多对局记录") ?? "加载更多对局记录"), onLoadMoreGames)
+                            Button(i18n?.T("savedPlayersPage.loadMore", "加载更多对局记录") ?? "加载更多对局记录", onLoadMoreGames)
                                 .Padding(8, 4)
                                 .AutomationName("加载更多对局记录")
                         )
