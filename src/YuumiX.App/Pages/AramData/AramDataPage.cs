@@ -294,7 +294,8 @@ public sealed class AramDataPage : Component<AramDataPageProps>
         {
             HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
         })
-            .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled);
+            .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+            .IsTabStop(true);
 
     private static Element BuildConnectionHeaderCard(
         AramPageUi ui,

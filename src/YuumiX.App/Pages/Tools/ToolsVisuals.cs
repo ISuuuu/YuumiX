@@ -1,9 +1,12 @@
+using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Reactor.Hooks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using YuumiX.App.Composition;
+using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools;
 using YuumiX.Core.Lcu;
@@ -26,7 +29,7 @@ internal sealed record ToolsUi(
     ILogger Logger,
     bool IsLcuConnected,
     ISet<string> ExpandedKeys,
-    Action<string> ToggleExpanded,
+    Action<string, bool> SetExpanded,
     Action<string> Commit,
     YuumiX.Core.Localization.I18nService I18n);
 
@@ -36,25 +39,18 @@ internal sealed record ConfirmUi(bool RestartClient, bool ClearBadges, bool Clea
 /// <summary>工具箱页共享视觉构件：卡片壳、行布局、开关与横幅（R14，禁止复制到第二个页面）。</summary>
 internal static class ToolsVisuals
 {
-    // 与设置页同一字阶：页面标题 Title(28) / 分组 Subtitle(20) / 卡片标题 Body(14) / 说明 Caption(12)。
-    // 卡片标题与状态一律不加字重——雅黑没有 SemiBold，600 会被吸附到 Bold，小字号下笔画粘连、发糊。
+    // 与设置页同一字阶与节奏：分组小标题 BodyStrong(14 / SemiBold) + Level2，标题下 8px，首组顶 4px，其余组顶 28px。
     public static Element GroupHeader(string title) =>
-        Subtitle(title)
-            .HeadingLevel(AutomationHeadingLevel.Level2)
-            .Margin(top: 16);
+        BodyStrong(title)
+            .HeadingLevel(AutomationHeadingLevel.Level2);
 
-    public static Element CardRow(string label, Element control) =>
-        Grid(
-            [GridSize.Star(), GridSize.Auto],
-            [GridSize.Auto],
-            [
-                Body(label)
-                    .Foreground(Theme.SecondaryText)
-                    .VAlign(VerticalAlignment.Center)
-                    .Grid(row: 0, column: 0),
-                control.VAlign(VerticalAlignment.Center).HAlign(HorizontalAlignment.Right).Grid(row: 0, column: 1),
-            ])
-        .Padding(new Thickness(0, 8, 0, 8));
+    public static Element SectionGroup(string title, Element content, bool isFirst = false) =>
+        VStack(8, GroupHeader(title), content)
+            .Margin(top: isFirst ? 4 : 28);
+
+    /// <summary>展开区二级子卡片：全宽对齐、自带原生分隔线，不配图标。</summary>
+    public static Element SubCard(string label, Element control, string? description = null) =>
+        SettingsCardKit.Card(label.TrimEnd(':', '：'), description, control);
 
     // 离线守卫：客户端没开时开关一律禁用。旧系统是整页 opacity 0.5 + pointer-events:none，
     // 本版改为按控件禁用——半透明叠在 Mica + 半透明卡片上会把 12~14px 中文压成灰雾（见 OfflineBanner 注释）。
@@ -88,38 +84,20 @@ internal static class ToolsVisuals
     public static Element Guard(ToolsUi ui, Element control) =>
         control is StackElement ? control : control.IsEnabled(ui.IsLcuConnected);
 
-    /// <summary>单行直接操作卡片（不折叠，右侧直接展示操作按钮或状态开关）。</summary>
-    public static Element ActionCard(ToolsUi ui, string title, string description, Element control) =>
-        Border(
-            Grid(
-                [GridSize.Star(), GridSize.Auto],
-                [GridSize.Auto],
-                [
-                    VStack(2,
-                        Body(title).Foreground(Theme.PrimaryText),
-                        Caption(description)
-                            .Foreground(Theme.SecondaryText)
-                            .Margin(new Thickness(0, 3, 0, 0))
-                    ).VAlign(VerticalAlignment.Center).Grid(row: 0, column: 0),
-
-                    Guard(ui, control)
-                        .VAlign(VerticalAlignment.Center)
-                        .HAlign(HorizontalAlignment.Right)
-                        .Grid(row: 0, column: 1),
-                ]
-            ).Padding(new Thickness(16, 12, 16, 12))
-        )
-        .CornerRadius(YuumiTheme.OverlayRadius)
-        .Background(Theme.CardBackground)
-        .WithBorder(Theme.CardStroke, 1)
-        .HAlign(HorizontalAlignment.Stretch);
+    /// <summary>单行直接操作卡片（委托给原生 SettingsCard，右侧直接展示操作按钮或状态开关）。</summary>
+    public static Element ActionCard(
+        ToolsUi ui,
+        string title,
+        string description,
+        Element control,
+        Element? headerIcon = null) =>
+        SettingsCardKit.Card(title, description, Guard(ui, control), headerIcon: headerIcon);
 
     /// <summary>
-    /// 可折叠工具卡片：头部按钮切换展开态，展开后渲染 innerContent。
-    /// 离线守卫：未连接时既不展开、也不接受展开点击——只禁按钮不够，
-    /// 已经展开的卡片会继续渲染里面的开关与输入框，所以连展开态本身一起按连接态夹紧，
-    /// 展开记忆（ExpandedKeys）保留，客户端连上后自动恢复原来的展开状态。
-    /// 状态点颜色只由调用方给出的布尔决定（禁止从文案反推，见 AGENTS.md §4）。
+    /// 可折叠工具卡片（委托给原生 SettingsExpander）：
+    /// 展开区多行项必须拆成 SettingsCard[]，整块自定义表单走 SettingsCardKit.ContentCard，
+    /// 由 <see cref="SettingsCardKit.Expander(string,string,SettingsStatus,Element?,Element[],Element?,string?)"/> 自动归一化兜底。
+    /// 离线守卫：未连接时强制收起并禁用，保留展开记忆（ExpandedKeys）待重连后恢复。
     /// </summary>
     public static Element ToolCard(
         ToolsUi ui,
@@ -127,159 +105,108 @@ internal static class ToolsVisuals
         string title,
         string description,
         string statusText,
-        bool isStatusEnabled,
-        Element innerContent)
-    {
-        var isExpanded = ui.IsLcuConnected && ui.ExpandedKeys.Contains(key);
-
-        // 头部刻意不用 Button：原生 Button 模板在 PointerOver / Pressed 上会把整块背景换成另一支画刷，
-        // 且 ContentPresenter 挂着 83ms 的 BrushTransition —— 卡片有近千像素宽，点一下就是整片可见的
-        // 渐变。抽成独立 Component 只在头部维护悬停/按压态（不重渲染 innerContent），实现跟手的微反馈。
-        var header = Component<ToolCardHeader, ToolCardHeaderProps>(
-            new ToolCardHeaderProps(
+        SettingsStatus status,
+        Element[] innerItems,
+        Element? headerIcon = null,
+        bool hideStatusWhenExpanded = false) =>
+        Component<ToolExpander, ToolExpanderProps>(
+            new ToolExpanderProps(
+                Key: key,
                 Title: title,
                 Description: description,
                 StatusText: statusText,
-                IsStatusEnabled: isStatusEnabled,
-                IsExpanded: isExpanded,
+                HideStatusWhenExpanded: hideStatusWhenExpanded,
+                Status: status,
+                IsExpanded: ui.IsLcuConnected && ui.ExpandedKeys.Contains(key),
                 IsLcuConnected: ui.IsLcuConnected,
-                OnToggle: () => ui.ToggleExpanded(key)))
-            .WithKey($"tool_header_{key}");
+                InnerItems: innerItems,
+                HeaderIcon: headerIcon,
+                OnExpandedChanged: ui.SetExpanded))
+            .WithKey($"tool_expander_{key}");
 
-        Element body;
-        if (isExpanded)
-        {
-            var divider = Border(Empty())
-                .Height(1)
-                .Background(Theme.DividerStroke)
-                .Margin(new Thickness(16, 0, 16, 4));
+    /// <summary>单块自定义表单的简写重载。</summary>
+    public static Element ToolCard(
+        ToolsUi ui,
+        string key,
+        string title,
+        string description,
+        string statusText,
+        SettingsStatus status,
+        Element innerContent,
+        Element? headerIcon = null,
+        bool hideStatusWhenExpanded = false) =>
+        ToolCard(ui, key, title, description, statusText, status, [innerContent], headerIcon, hideStatusWhenExpanded);
 
-            var paddedContent = Border(innerContent)
-                .Padding(new Thickness(16, 4, 16, 12));
-
-            body = VStack(0, header, divider, paddedContent);
-        }
-        else
-        {
-            body = header;
-        }
-
-        return Border(body)
-            .CornerRadius(YuumiTheme.OverlayRadius)
-            .Background(Theme.CardBackground)
-            .WithBorder(Theme.CardStroke, 1)
-            .HAlign(HorizontalAlignment.Stretch);
-    }
-
-    private sealed record ToolCardHeaderProps(
+    private sealed record ToolExpanderProps(
+        string Key,
         string Title,
         string Description,
         string StatusText,
-        bool IsStatusEnabled,
+        bool HideStatusWhenExpanded,
+        SettingsStatus Status,
         bool IsExpanded,
         bool IsLcuConnected,
-        Action OnToggle);
+        Element[] InnerItems,
+        Element? HeaderIcon,
+        Action<string, bool> OnExpandedChanged);
 
-    private sealed class ToolCardHeader : Component<ToolCardHeaderProps>
+    private sealed class ToolExpander : Component<ToolExpanderProps>
     {
         public override Element Render()
         {
-            var (isHovered, setIsHovered) = UseState(false);
-            var (isPressed, setIsPressed) = UseState(false);
-            var pressedRef = UseRef(false);
+            var propsRef = UseRef(Props);
+            propsRef.Current = Props;
 
-            bool active = Props.IsLcuConnected;
-            bool hovered = active && isHovered;
-            bool pressed = active && isPressed;
-            var statusColor = Props.IsStatusEnabled ? Theme.Accent : Theme.SecondaryText;
-
-            var headerContent = Grid(
-                [GridSize.Star(), GridSize.Auto, GridSize.Auto],
-                [GridSize.Auto],
-                [
-                    // 标题与说明
-                    VStack(2,
-                        Body(Props.Title).Foreground(Theme.PrimaryText),
-                        Caption(Props.Description)
-                            .Foreground(Theme.SecondaryText)
-                            .Margin(new Thickness(0, 3, 0, 0))
-                    ).VAlign(VerticalAlignment.Center).Grid(row: 0, column: 0),
-
-                    // 右侧状态摘要
-                    Caption(Props.StatusText)
-                        .Foreground(statusColor)
-                        .VAlign(VerticalAlignment.Center)
-                        .Margin(new Thickness(12, 0, 8, 0))
-                        .Grid(row: 0, column: 1),
-
-                    // 展开指示器（下箭头 / 右箭头）
-                    Caption(Props.IsExpanded ? Icons.ChevronDown : Icons.ChevronRight)
-                        .FontFamily(Icons.FontFamily)
-                        .Foreground(hovered || pressed ? Theme.PrimaryText : Theme.SecondaryText)
-                        .VAlign(VerticalAlignment.Center)
-                        .Grid(row: 0, column: 2),
-                ]
-            ).HAlign(HorizontalAlignment.Stretch);
-
-            var bg = pressed
-                ? Theme.Ref("SubtleFillColorTertiaryBrush")
-                : hovered
-                    ? Theme.SubtleFill
-                    : Theme.Ref("SubtleFillColorTransparentBrush");
-
-            return Border(headerContent)
-                .Padding(new Thickness(16, 12, 16, 12))
-                .CornerRadius(YuumiTheme.OverlayRadius)
-                .Background(bg)
-                .IsTabStop(active)
-                .IsHitTestVisible(active)
-                .AutomationName(Props.Title)
-                .OnPointerEntered((_, _) =>
+            // 事件委托跨渲染固定同一实例，确保 OnUnmountAdd 能够准确解绑（AGENTS.md §5.7）。
+            var expandedHandlerRef = UseRef<EventHandler?>(null);
+            expandedHandlerRef.Current ??= (_, _) =>
+            {
+                var p = propsRef.Current;
+                if (p.IsLcuConnected)
                 {
-                    if (active) setIsHovered(true);
-                })
-                .OnPointerExited((_, _) =>
+                    p.OnExpandedChanged(p.Key, true);
+                }
+            };
+
+            var collapsedHandlerRef = UseRef<EventHandler?>(null);
+            collapsedHandlerRef.Current ??= (_, _) =>
+            {
+                var p = propsRef.Current;
+                if (p.IsLcuConnected)
                 {
-                    pressedRef.Current = false;
-                    setIsPressed(false);
-                    setIsHovered(false);
-                })
-                .OnPointerPressed((_, args) =>
+                    p.OnExpandedChanged(p.Key, false);
+                }
+            };
+
+            var displayStatusText = Props.IsExpanded && Props.HideStatusWhenExpanded
+                ? string.Empty
+                : Props.StatusText;
+
+            var expander = (SettingsExpanderElement)SettingsCardKit.Expander(
+                Props.Title,
+                Props.Description,
+                Props.Status,
+                headerControl: null,
+                innerItems: Props.InnerItems,
+                headerIcon: Props.HeaderIcon,
+                statusText: displayStatusText);
+
+            return (expander with { IsExpanded = Props.IsExpanded })
+                .IsEnabled(Props.IsLcuConnected)
+                .OnMountAdd(fe =>
                 {
-                    if (active && args.GetCurrentPoint(null).Properties.PointerUpdateKind
-                        == Microsoft.UI.Input.PointerUpdateKind.LeftButtonPressed)
+                    if (fe is SettingsExpander se)
                     {
-                        pressedRef.Current = true;
-                        setIsPressed(true);
+                        se.Expanded += expandedHandlerRef.Current;
+                        se.Collapsed += collapsedHandlerRef.Current;
                     }
                 })
-                .OnPointerReleased((_, args) =>
+                .OnUnmountAdd(fe =>
                 {
-                    bool wasPressed = pressedRef.Current;
-                    pressedRef.Current = false;
-                    setIsPressed(false);
-                    if (active && wasPressed && args.GetCurrentPoint(null).Properties.PointerUpdateKind
-                        == Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased)
+                    if (fe is SettingsExpander se)
                     {
-                        Props.OnToggle();
-                    }
-                })
-                .OnPointerCanceled((_, _) =>
-                {
-                    pressedRef.Current = false;
-                    setIsPressed(false);
-                })
-                .OnPointerCaptureLost((_, _) =>
-                {
-                    pressedRef.Current = false;
-                    setIsPressed(false);
-                })
-                .OnKeyDown((_, args) =>
-                {
-                    if (active && args.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space)
-                    {
-                        Props.OnToggle();
-                        args.Handled = true;
+                        se.Expanded -= expandedHandlerRef.Current;
+                        se.Collapsed -= collapsedHandlerRef.Current;
                     }
                 });
         }
@@ -306,7 +233,7 @@ internal static class ToolsVisuals
         .BorderThickness(1)
         .CornerRadius(YuumiTheme.OverlayRadius)
         .Padding(12, 8)
-        .Margin(new Thickness(0, 0, 0, 8));
+        .Margin(new Thickness(0, 4, 0, 16));
 }
 
 /// <summary>AsyncValue 到列表的适配与加载态判定（Tools 页目录/挑战资源共用）。</summary>

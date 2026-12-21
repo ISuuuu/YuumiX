@@ -1,12 +1,12 @@
-using YuumiX.App.Controls;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Reactor.Hooks;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
+using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools.Models;
 using YuumiX.Core.Persistence;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools.Sections;
 
@@ -89,51 +89,52 @@ internal static class GameSection
             i18n.T("tools.autoGameflow.title", "自动游戏流程"),
             i18n.T("tools.autoGameflow.desc", "自动处理邀请、点赞、再来一局与 ARAM 报边"),
             autoFlowStatus,
-            autoFlowEnabled,
-            VStack(4,
-                ToolsVisuals.CardRow(i18n.T("tools.autoInviteLabel", "自动接受好友邀请:"),
+            autoFlowEnabled ? SettingsStatus.Enabled : SettingsStatus.Disabled,
+            [
+                ToolsVisuals.SubCard(i18n.T("tools.autoInviteLabel", "自动接受好友邀请:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.EnableAutoHandleInvite, v =>
                     {
                         if (v == config.Functions.EnableAutoHandleInvite) return;
                         config.Functions.EnableAutoHandleInvite = v;
                         ui.Commit(nameof(FunctionsConfig.EnableAutoHandleInvite));
                     }, "自动接受邀请")),
-                ToolsVisuals.CardRow(i18n.T("tools.autoHonorLabel", "对局结束后自动点赞:"),
+                ToolsVisuals.SubCard(i18n.T("tools.autoHonorLabel", "对局结束后自动点赞:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.EnableAutoHonor, v =>
                     {
                         if (v == config.Functions.EnableAutoHonor) return;
                         config.Functions.EnableAutoHonor = v;
                         ui.Commit(nameof(FunctionsConfig.EnableAutoHonor));
                     }, "自动点赞")),
-                ToolsVisuals.CardRow(i18n.T("tools.autoPlayAgainLabel", "对局结束后自动再来一局:"),
+                ToolsVisuals.SubCard(i18n.T("tools.autoPlayAgainLabel", "对局结束后自动再来一局:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.EnableAutoPlayAgain, v =>
                     {
                         if (v == config.Functions.EnableAutoPlayAgain) return;
                         config.Functions.EnableAutoPlayAgain = v;
                         ui.Commit(nameof(FunctionsConfig.EnableAutoPlayAgain));
                     }, "自动再来一局")),
-                ToolsVisuals.CardRow(i18n.T("tools.autoAramSideLabel", "ARAM 选人时自动报边:"),
+                ToolsVisuals.SubCard(i18n.T("tools.autoAramSideLabel", "ARAM 选人时自动报边:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.EnableAutoAramTeamSide, v =>
                     {
                         if (v == config.Functions.EnableAutoAramTeamSide) return;
                         config.Functions.EnableAutoAramTeamSide = v;
                         ui.Commit(nameof(FunctionsConfig.EnableAutoAramTeamSide));
                     }, "ARAM报边")),
-                ToolsVisuals.CardRow(i18n.T("tools.aramSideVisibleLabel", "报边消息对队友可见:"),
+                ToolsVisuals.SubCard(i18n.T("tools.aramSideVisibleLabel", "报边消息对队友可见:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.AramTeamSideVisibleToTeam, v =>
                     {
                         if (v == config.Functions.AramTeamSideVisibleToTeam) return;
                         config.Functions.AramTeamSideVisibleToTeam = v;
                         ui.Commit(nameof(FunctionsConfig.AramTeamSideVisibleToTeam));
                     }, "报边队友可见", isEnabled: config.Functions.EnableAutoAramTeamSide)),
-                ToolsVisuals.CardRow(i18n.T("tools.autoTagReminderLabel", "选人阶段自动提醒标记玩家:"),
+                ToolsVisuals.SubCard(i18n.T("tools.autoTagReminderLabel", "选人阶段自动提醒标记玩家:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.EnableAutoTagReminder, v =>
                     {
                         if (v == config.Functions.EnableAutoTagReminder) return;
                         config.Functions.EnableAutoTagReminder = v;
                         ui.Commit(nameof(FunctionsConfig.EnableAutoTagReminder));
-                    }, "标记玩家提醒"))
-            ));
+                    }, "标记玩家提醒")),
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.Play));
 
         var clickToExpand = i18n.T("tools.clickToExpand", "点击展开");
         var spectateMethodLabels = new[]
@@ -149,11 +150,9 @@ internal static class GameSection
             i18n.T("tools.spectate.title", "观战"),
             i18n.T("tools.spectate.desc", "观战同大区玩家正在进行的实时游戏 (支持 CMD 与 LCU 双通道)"),
             clickToExpand,
-            false,
-            VStack(8,
-                Body(i18n.T("tools.spectateIntro", "输入目标召唤师的 Riot ID 或游戏名称，启动实时对局观战："))
-                    .Foreground(Theme.SecondaryText),
-                ToolsVisuals.CardRow(i18n.T("tools.spectateMethodLabel", "观战通道:"),
+            SettingsStatus.Custom,
+            [
+                ToolsVisuals.SubCard(i18n.T("tools.spectateMethodLabel", "观战通道:"),
                     PixelComboBox.Render(spectateMethodLabels, spectate.MethodIndex, idx =>
                     {
                         if (idx >= 0 && idx < spectateMethodLabels.Length)
@@ -161,50 +160,56 @@ internal static class GameSection
                             setSpectate(spectate with { MethodIndex = idx });
                         }
                     }, automationName: "观战方式选择", width: 340)),
-                Grid(
-                    [GridSize.Star(), GridSize.Auto],
-                    [GridSize.Auto],
-                    [
-                        TextBox(spectate.Name, v => setSpectate(spectate with { Name = v }), i18n.T("tools.spectateTargetPlaceholder", "输入召唤师名称，如 Hide on bush#KR1"))
-                            .Margin(new Thickness(0, 0, 8, 0))
-                            .AutomationName("观战目标输入")
-                            .Grid(row: 0, column: 0),
-                        Button(i18n.T("tools.launchSpectateBtn", "启动观战"), async () =>
-                        {
-                            if (string.IsNullOrWhiteSpace(spectate.Name))
-                            {
-                                ui.Toast.Error("请输入有效的召唤师名称");
-                                return;
-                            }
+                SettingsCardKit.ContentCard(
+                    VStack(8,
+                        Caption(i18n.T("tools.spectateIntro", "输入目标召唤师的 Riot ID 或游戏名称，启动实时对局观战："))
+                            .Foreground(Theme.SecondaryText),
+                        Grid(
+                            [GridSize.Star(), GridSize.Auto],
+                            [GridSize.Auto],
+                            [
+                                TextBox(spectate.Name, v => setSpectate(spectate with { Name = v }), i18n.T("tools.spectateTargetPlaceholder", "输入召唤师名称，如 Hide on bush#KR1"))
+                                    .Margin(new Thickness(0, 0, 8, 0))
+                                    .AutomationName("观战目标输入")
+                                    .Grid(row: 0, column: 0),
+                                Button(i18n.T("tools.launchSpectateBtn", "启动观战"), async () =>
+                                {
+                                    if (string.IsNullOrWhiteSpace(spectate.Name))
+                                    {
+                                        ui.Toast.Error("请输入有效的召唤师名称");
+                                        return;
+                                    }
 
-                            // 清洗 LTR/RTL 特殊控制字符并去除首尾空白
-                            var target = spectate.Name.Replace("\u2066", "").Replace("\u2069", "").Trim();
-                            var method = spectate.MethodIndex == 0 ? SpectateMethod.Lcu : SpectateMethod.Cmd;
-                            ui.Toast.Info($"正在发起对「{target}」的观战请求...");
-                            try
-                            {
-                                var res = await ui.Tools.LaunchSpectateAsync(target, method);
-                                if (!res.Success && method == SpectateMethod.Lcu)
-                                {
-                                    ui.Toast.Info("LCU 内置观战通道未就绪，正在自动切换至 CMD 方式重试...");
-                                    res = await ui.Tools.LaunchSpectateAsync(target, SpectateMethod.Cmd);
-                                }
-                                if (res.Success)
-                                {
-                                    ui.Toast.Success(res.Message);
-                                }
-                                else
-                                {
-                                    ui.Toast.Error(res.Message.Contains("未连接") ? "请先连接客户端" : res.Message);
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"观战异常: {ex.Message}");
-                            }
-                        }).AutomationName("启动观战按钮").Grid(row: 0, column: 1),
-                    ])
-            ));
+                                    // 清洗 LTR/RTL 特殊控制字符并去除首尾空白
+                                    var target = spectate.Name.Replace("\u2066", "").Replace("\u2069", "").Trim();
+                                    var method = spectate.MethodIndex == 0 ? SpectateMethod.Lcu : SpectateMethod.Cmd;
+                                    ui.Toast.Info($"正在发起对「{target}」的观战请求...");
+                                    try
+                                    {
+                                        var res = await ui.Tools.LaunchSpectateAsync(target, method);
+                                        if (!res.Success && method == SpectateMethod.Lcu)
+                                        {
+                                            ui.Toast.Info("LCU 内置观战通道未就绪，正在自动切换至 CMD 方式重试...");
+                                            res = await ui.Tools.LaunchSpectateAsync(target, SpectateMethod.Cmd);
+                                        }
+                                        if (res.Success)
+                                        {
+                                            ui.Toast.Success(res.Message);
+                                        }
+                                        else
+                                        {
+                                            ui.Toast.Error(res.Message.Contains("未连接") ? "请先连接客户端" : res.Message);
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"观战异常: {ex.Message}");
+                                    }
+                                }).AutomationName("启动观战按钮").Grid(row: 0, column: 1),
+                            ]))),
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.Eye),
+            hideStatusWhenExpanded: true);
 
         // 8. 好友管理与僵尸号清理卡片（扫描/删除执行态来自 UseMutation，R7）
         var filteredFriendsCount = FriendCleanerView.FilterFriends(friend.AllFriends, friend.SearchQuery, friend.FilterIndex).Count;
@@ -219,54 +224,57 @@ internal static class GameSection
             i18n.T("tools.friendCleaner.title", "好友管理与僵尸号清理"),
             i18n.T("tools.friendCleaner.desc", "扫描好友列表，筛选并批量清理长期未上线的离线好友 (支持安全保护)"),
             friendCleanerStatus,
-            friend.AllFriends.Count > 0,
-            FriendCleanerView.Render(
-                friend.AllFriends,
-                scanFriends.IsPending,
-                deleteFriends.IsPending,
-                friend.ScanCompleted,
-                friend.ScanTotal,
-                friend.SearchQuery,
-                q => setFriend(friend with { SearchQuery = q }),
-                friend.FilterIndex,
-                idx => setFriend(friend with { FilterIndex = idx }),
-                friend.SelectedIds,
-                id =>
-                {
-                    var next = new HashSet<string>(friend.SelectedIds);
-                    if (!next.Add(id)) next.Remove(id);
-                    setFriend(friend with { SelectedIds = next });
-                },
-                () =>
-                {
-                    var filtered = FriendCleanerView.FilterFriends(friend.AllFriends, friend.SearchQuery, friend.FilterIndex);
-                    var next = new HashSet<string>(friend.SelectedIds);
-                    foreach (var f in filtered)
+            friend.AllFriends.Count > 0 ? SettingsStatus.Enabled : SettingsStatus.Custom,
+            SettingsCardKit.ContentCard(
+                FriendCleanerView.Render(
+                    friend.AllFriends,
+                    scanFriends.IsPending,
+                    deleteFriends.IsPending,
+                    friend.ScanCompleted,
+                    friend.ScanTotal,
+                    friend.SearchQuery,
+                    q => setFriend(friend with { SearchQuery = q }),
+                    friend.FilterIndex,
+                    idx => setFriend(friend with { FilterIndex = idx }),
+                    friend.SelectedIds,
+                    id =>
                     {
-                        if (f.CanDelete) next.Add(f.Friend.Id);
-                    }
-                    setFriend(friend with { SelectedIds = next });
-                },
-                () => setFriend(friend with { SelectedIds = [] }),
-                friend.ConfirmingDelete,
-                friend.PendingDeleteIds.Count,
-                i18n,
-                () =>
-                {
-                    var ids = SnapshotDeletableIds(friend.AllFriends, friend.SelectedIds);
-                    if (ids.Length > 0 && !deleteFriends.IsPending)
-                        setFriend(friend with { ConfirmingDelete = true, PendingDeleteIds = ids });
-                },
-                () => setFriend(friend with { ConfirmingDelete = false, PendingDeleteIds = [] }),
-                () =>
-                {
-                    if (deleteFriends.IsPending || friend.PendingDeleteIds.Count == 0) return;
-                    setFriend(friend with { ConfirmingDelete = false });
-                    _ = deleteFriends.RunAsync([.. friend.PendingDeleteIds]);
-                },
-                () => _ = scanFriends.RunAsync(null),
-                ui.Palette
-            ));
+                        var next = new HashSet<string>(friend.SelectedIds);
+                        if (!next.Add(id)) next.Remove(id);
+                        setFriend(friend with { SelectedIds = next });
+                    },
+                    () =>
+                    {
+                        var filtered = FriendCleanerView.FilterFriends(friend.AllFriends, friend.SearchQuery, friend.FilterIndex);
+                        var next = new HashSet<string>(friend.SelectedIds);
+                        foreach (var f in filtered)
+                        {
+                            if (f.CanDelete) next.Add(f.Friend.Id);
+                        }
+                        setFriend(friend with { SelectedIds = next });
+                    },
+                    () => setFriend(friend with { SelectedIds = [] }),
+                    friend.ConfirmingDelete,
+                    friend.PendingDeleteIds.Count,
+                    i18n,
+                    () =>
+                    {
+                        var ids = SnapshotDeletableIds(friend.AllFriends, friend.SelectedIds);
+                        if (ids.Length > 0 && !deleteFriends.IsPending)
+                            setFriend(friend with { ConfirmingDelete = true, PendingDeleteIds = ids });
+                    },
+                    () => setFriend(friend with { ConfirmingDelete = false, PendingDeleteIds = [] }),
+                    () =>
+                    {
+                        if (deleteFriends.IsPending || friend.PendingDeleteIds.Count == 0) return;
+                        setFriend(friend with { ConfirmingDelete = false });
+                        _ = deleteFriends.RunAsync([.. friend.PendingDeleteIds]);
+                    },
+                    () => _ = scanFriends.RunAsync(null),
+                    ui.Palette
+                )),
+            headerIcon: SettingsCardKit.Glyph(Icons.People),
+            hideStatusWhenExpanded: friend.AllFriends.Count == 0);
 
         var benchOverlayCard = ToolsVisuals.ActionCard(
             ui,
@@ -277,7 +285,8 @@ internal static class GameSection
                 if (v == config.Functions.EnableBenchOverlay) return;
                 config.Functions.EnableBenchOverlay = v;
                 ui.Commit(nameof(FunctionsConfig.EnableBenchOverlay));
-            }, "大乱斗悬浮窗开关"));
+            }, "大乱斗悬浮窗开关"),
+            headerIcon: SettingsCardKit.Glyph(Icons.OpenInNewWindow));
 
         var autoReconnectCard = ToolsVisuals.ActionCard(
             ui,
@@ -288,7 +297,8 @@ internal static class GameSection
                 if (v == config.Functions.EnableAutoReconnect) return;
                 config.Functions.EnableAutoReconnect = v;
                 ui.Commit(nameof(FunctionsConfig.EnableAutoReconnect));
-            }, "自动重连开关"));
+            }, "自动重连开关"),
+            headerIcon: SettingsCardKit.Glyph(Icons.Refresh));
 
         var autoLobbyCard = ToolsVisuals.ToolCard(
             ui,
@@ -296,16 +306,16 @@ internal static class GameSection
             i18n.T("tools.autoCreateLobby.title", "自动创建大厅"),
             i18n.T("tools.autoCreateLobby.desc", "启动 LOL 客户端后自动创建默认模式的大厅"),
             config.Functions.EnableAutoCreateLobby ? enabledText : disabledText,
-            config.Functions.EnableAutoCreateLobby,
-            VStack(4,
-                ToolsVisuals.CardRow(i18n.T("tools.autoLobbyRoomLabel", "客户端就绪后自动拉入指定大厅房间:"),
+            config.Functions.EnableAutoCreateLobby ? SettingsStatus.Enabled : SettingsStatus.Disabled,
+            [
+                ToolsVisuals.SubCard(i18n.T("tools.autoLobbyRoomLabel", "客户端就绪后自动拉入指定大厅房间:"),
                     ToolsVisuals.CleanToggle(ui, config.Functions.EnableAutoCreateLobby, v =>
                     {
                         if (v == config.Functions.EnableAutoCreateLobby) return;
                         config.Functions.EnableAutoCreateLobby = v;
                         ui.Commit(nameof(FunctionsConfig.EnableAutoCreateLobby));
                     }, "自动创建大厅开关")),
-                ToolsVisuals.CardRow(i18n.T("tools.defaultModeLabel", "默认模式选择:"),
+                ToolsVisuals.SubCard(i18n.T("tools.defaultModeLabel", "默认模式选择:"),
                     PixelComboBox.Render(LobbyModeLabels, IndexOfLobbyMode(config.Functions.DefaultGameMode), idx =>
                     {
                         if (idx < 0 || idx >= LobbyModes.Length) return;
@@ -314,7 +324,7 @@ internal static class GameSection
                         config.Functions.DefaultGameMode = mode;
                         ui.Commit(nameof(FunctionsConfig.DefaultGameMode));
                     }, automationName: "默认队列选择", width: 220, isEnabled: config.Functions.EnableAutoCreateLobby).HAlign(HorizontalAlignment.Right)),
-                HStack(8,
+                ToolsVisuals.SubCard(i18n.T("tools.createLobbyBtn", "立即创建该模式大厅"),
                     Button(i18n.T("tools.createLobbyBtn", "立即创建该模式大厅"), async () =>
                     {
                         try
@@ -326,9 +336,9 @@ internal static class GameSection
                         {
                             ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"创建大厅失败: {ex.Message}");
                         }
-                    }).AutomationName("立即创建大厅按钮")
-                ).Margin(new Thickness(0, 4, 0, 4))
-            ));
+                    }).AutomationName("立即创建大厅按钮")),
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.Add));
 
         var lockStatusText = isSettingsLocked switch
         {
@@ -354,9 +364,10 @@ internal static class GameSection
                 {
                     ui.Toast.Error($"设置锁定失败: {ex.Message}");
                 }
-            }).AutomationName("锁定游戏配置"));
+            }).AutomationName("锁定游戏配置"),
+            headerIcon: SettingsCardKit.Glyph(Icons.Lock));
 
-        return VStack(8,
+        return VStack(4,
             autoGameflowCard,
             spectateCard,
             friendCleanerCard,

@@ -46,8 +46,6 @@ public sealed class ToolsPage : Component
     {
         var services = UseContext(AppHost.Context);
         var theme = UseContext(AppHost.ThemeContext);
-        var scale = UseContext(AppHost.ScaleContext)!;
-        var window = UseWindow()!;
         var config = services.Config;
         var toolsService = services.Services.GetRequiredService<IToolsService>();
         var friendCleanerService = services.Services.GetRequiredService<IFriendCleanerService>();
@@ -84,11 +82,6 @@ public sealed class ToolsPage : Component
 
         // 游戏设置锁定状态（null = 未探测）
         var (isSettingsLocked, setIsSettingsLocked) = UseState<bool?>(null, threadSafe: true);
-
-        // 正文列宽度与左边距：跟随滚动区宽度收缩；边距按像素网格量化（原因见 ContentColumn 注释），
-        // ComboBox 弹层继承这个锚点位置，落点半像素就会文字发虚。
-        var (columnWidth, setColumnWidth) = UseState(ContentColumn.MaxWidth, threadSafe: true);
-        var (columnLeft, setColumnLeft) = UseState(0.0, threadSafe: true);
 
         // 连接态必须订阅：原来直接读 lcu.CurrentState，客户端启动或退出都不会触发重渲染，
         // 「离线禁用」就会一直停在进页那一刻的判断上。
@@ -306,10 +299,19 @@ public sealed class ToolsPage : Component
             }
         }
 
-        void ToggleExpanded(string key)
+        void SetExpanded(string key, bool isExpanded)
         {
+            if (expandedKeys.Contains(key) == isExpanded)
+            {
+                return;
+            }
+
             var next = new HashSet<string>(expandedKeys);
-            if (!next.Add(key))
+            if (isExpanded)
+            {
+                next.Add(key);
+            }
+            else
             {
                 next.Remove(key);
             }
@@ -318,93 +320,85 @@ public sealed class ToolsPage : Component
 
         var ui = new ToolsUi(
             config, palette, toast, toolsService, friendCleanerService, lcuConnection, logger,
-            isLcuConnected, expandedKeys, ToggleExpanded, Commit, services.I18n);
+            isLcuConnected, expandedKeys, SetExpanded, Commit, services.I18n);
 
         // 原实现的 feedbackBanner（错误/保存横幅）建而未渲染、actionFeedback 从未被写入，均按死代码删除；
         // savedAt/error 保留——值虽不参与渲染，但 Commit 靠它们变更触发重渲染（替代旧 Rerender 踢法），
         // error 兼任"首次保存即失败"（savedAt 尚为 null）时的失败路径触发器。
         var offlineBanner = isLcuConnected ? null : ToolsVisuals.OfflineBanner();
 
-        // 【A/B 实验】用传统 ScrollViewer 替代 WinUI 2.5 的 ScrollView。
-        // 依据：同一窗口内，ScrollView 之外的元素（侧边栏图标、RenderPlaceholder 里的按钮）
-        // 归一化边缘梯度 0.41~0.58，而 ScrollView 内的标题/说明只有 0.26~0.31，
-        // 且与滚动位置无关（offset=0 时同样偏软）。判定为 ScrollPresenter 内容层渲染所致。
-        var mainScroll = ScrollViewer(
-            VStack(8,
-                PageHeaders.PageHeader(
-                    services.I18n.T("tools.title", "其他功能"),
-                    includeBottomMargin: false)
-                    .Margin(0, 0, 0, 8),
+        var header = VStack(0,
+            PageHeaders.PageHeader(
+                services.I18n.T("tools.title", "其他功能"),
+                includeBottomMargin: false))
+            .HAlign(HorizontalAlignment.Stretch)
+            .Padding(new Thickness(24, 24, 24, 12))
+            .Grid(row: 0, column: 0);
 
+        var mainScroll = (ScrollViewer(
+            VStack(0,
                 offlineBanner ?? Empty(),
 
                 // 1. 英雄选择
-                ToolsVisuals.GroupHeader(services.I18n.T("tools.groupChampSelect", "英雄选择")),
-                ChampionSection.Render(ui, championSt, setChampionSt, champions, championsLoading, spells, spellsRes.IsLoading()),
+                ToolsVisuals.SectionGroup(
+                    services.I18n.T("tools.groupChampSelect", "英雄选择"),
+                    ChampionSection.Render(ui, championSt, setChampionSt, champions, championsLoading, spells, spellsRes.IsLoading()),
+                    isFirst: true),
 
                 // 2. 游戏
-                ToolsVisuals.GroupHeader(services.I18n.T("tools.groupGame", "游戏")),
-                GameSection.Render(ui, spectate, setSpectate, friend, setFriend, scanFriends, deleteFriends, isSettingsLocked, setIsSettingsLocked),
+                ToolsVisuals.SectionGroup(
+                    services.I18n.T("tools.groupGame", "游戏"),
+                    GameSection.Render(ui, spectate, setSpectate, friend, setFriend, scanFriends, deleteFriends, isSettingsLocked, setIsSettingsLocked)),
 
                 // 3. 客户端
-                ToolsVisuals.GroupHeader(services.I18n.T("tools.groupClient", "客户端")),
-                ClientSection.Render(ui, confirm, setConfirm, restartClient.IsPending),
+                ToolsVisuals.SectionGroup(
+                    services.I18n.T("tools.groupClient", "客户端"),
+                    ClientSection.Render(ui, confirm, setConfirm, restartClient.IsPending)),
 
                 // 4. 个人主页
-                ToolsVisuals.GroupHeader(services.I18n.T("tools.groupProfile", "个人主页")),
-                ProfileSection.Render(ui, draft, setDraft, bg, setBg, spoof, setSpoof, confirm, setConfirm, clearBadges.IsPending, clearBorder.IsPending, badge, setBadge, champions, challenges, challengesLoading, () => setChallengesTick(challengesTick + 1))
+                ToolsVisuals.SectionGroup(
+                    services.I18n.T("tools.groupProfile", "个人主页"),
+                    ProfileSection.Render(ui, draft, setDraft, bg, setBg, spoof, setSpoof, confirm, setConfirm, clearBadges.IsPending, clearBorder.IsPending, badge, setBadge, champions, challenges, challengesLoading, () => setChallengesTick(challengesTick + 1)))
             )
-            // 正文列：显式宽度 + 整数左边距 + 左对齐。不要写回 HAlign(Center)：
-            // 宽度差为奇数时 Center 产生 .5 偏移，独立 Popup 树里的 ComboBox 弹层被半像素重采样（见 ContentColumn）。
-            .Width(columnWidth)
-            .HAlign(HorizontalAlignment.Left)
-            .Margin(left: columnLeft)
-            .Padding(24)
-        );
-
-        // 弹层落点的像素网格 = 系统 DPI 缩放 × 界面缩放档位（Viewbox 会把子树坐标再乘一次），见 ContentColumn.CenterOffset。
-        double PixelScale() => Math.Max(1.0, window.DipScale) * scale.Current;
-        mainScroll = mainScroll.OnSizeChanged((_, e) =>
+            .HAlign(HorizontalAlignment.Stretch)
+            .Padding(new Thickness(24, 8, 24, 48))
+        ) with
         {
-            var targetWidth = ContentColumn.Fit(e.NewSize.Width);
-            var targetLeft = ContentColumn.CenterOffset(e.NewSize.Width, targetWidth, PixelScale());
-            if (Math.Abs(targetWidth - columnWidth) >= 0.5)
-            {
-                setColumnWidth(targetWidth);
-            }
-
-            if (Math.Abs(targetLeft - columnLeft) >= 0.5)
-            {
-                setColumnLeft(targetLeft);
-            }
-        });
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true);
 
         return Grid(
             [GridSize.Star()],
-            [GridSize.Star()],
+            [GridSize.Auto, GridSize.Star()],
             [
-                mainScroll.Grid(row: 0, column: 0),
+                header,
+                mainScroll.Grid(row: 1, column: 0),
                 ConfirmationDialog.Render(
                     services.I18n.T("tools.restartConfirmTitle", "重启客户端"),
                     Body(services.I18n.T("tools.restartConfirmPrompt", "确定重启客户端？无需重新登录。")).TextWrapping(),
                     services.I18n.T("tools.restartConfirmAction", "确认重启"), services.I18n.T("common.cancel", "取消"),
                     confirm.RestartClient,
                     () => { setConfirm(confirm with { RestartClient = false }); if (isLcuConnected && !restartClient.IsPending) _ = restartClient.RunAsync(null); },
-                    () => setConfirm(confirm with { RestartClient = false }), palette, isLcuConnected && !restartClient.IsPending),
+                    () => setConfirm(confirm with { RestartClient = false }), palette, isLcuConnected && !restartClient.IsPending)
+                    .Grid(row: 0, column: 0, rowSpan: 2),
                 ConfirmationDialog.Render(
                     services.I18n.T("tools.clearBadgesTitle", "卸下全部勋章"),
                     Body(services.I18n.T("tools.clearBadgesPrompt", "确定卸下展示的全部挑战勋章吗？")).TextWrapping(),
                     services.I18n.T("tools.clearConfirmAction", "确认卸下"), services.I18n.T("common.cancel", "取消"),
                     confirm.ClearBadges,
                     () => { setConfirm(confirm with { ClearBadges = false }); if (isLcuConnected && !clearBadges.IsPending) _ = clearBadges.RunAsync(null); },
-                    () => setConfirm(confirm with { ClearBadges = false }), palette, isLcuConnected && !clearBadges.IsPending),
+                    () => setConfirm(confirm with { ClearBadges = false }), palette, isLcuConnected && !clearBadges.IsPending)
+                    .Grid(row: 0, column: 0, rowSpan: 2),
                 ConfirmationDialog.Render(
                     services.I18n.T("tools.clearBorderTitle", "卸下头像框"),
                     Body(services.I18n.T("tools.clearBorderPrompt", "确定卸下生涯头像框吗？")).TextWrapping(),
                     services.I18n.T("tools.clearConfirmAction", "确认卸下"), services.I18n.T("common.cancel", "取消"),
                     confirm.ClearBorder,
                     () => { setConfirm(confirm with { ClearBorder = false }); if (isLcuConnected && !clearBorder.IsPending) _ = clearBorder.RunAsync(null); },
-                    () => setConfirm(confirm with { ClearBorder = false }), palette, isLcuConnected && !clearBorder.IsPending),
+                    () => setConfirm(confirm with { ClearBorder = false }), palette, isLcuConnected && !clearBorder.IsPending)
+                    .Grid(row: 0, column: 0, rowSpan: 2),
             ]
         );
     }

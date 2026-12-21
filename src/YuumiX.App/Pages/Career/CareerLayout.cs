@@ -21,7 +21,7 @@ internal static class CareerLayout
     {
         const double HeaderGap = 24;
         const double TabBarGap = 16;
-        const double HorizontalPadding = 8 + 24;
+        const double HorizontalPadding = 16 + 16;
         double minViewportWidth = CareerVisuals.ContentWidth + HorizontalPadding;
         bool needsHorizontalScroll = viewportWidth > 0 && viewportWidth < minViewportWidth;
 
@@ -56,7 +56,7 @@ internal static class CareerLayout
         // 战绩由内部滚动区吃剩余高度；其余页签恢复外层整页滚动；窄窗口下启用横向滚动兜底避免裁切固定 1000 宽正文。
         var scroller = (ScrollViewer(
             Border(pageBody)
-                .Padding(8, 16, 24, 16)
+                .Padding(16)
                 .HAlign(needsHorizontalScroll ? HorizontalAlignment.Left : HorizontalAlignment.Stretch)) with
         {
             HorizontalScrollMode = needsHorizontalScroll ? ScrollMode.Auto : ScrollMode.Disabled,

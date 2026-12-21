@@ -453,7 +453,9 @@ public sealed class SavedPlayersPage : Component
             [GridSize.Auto, GridSize.Auto, GridSize.Star()],
             [
                 // 1. 页头 Header（带刷新与导入导出）
-                SavedPlayersVisuals.RenderHeader(totalCount, HandleManualRefresh, isRefreshing, HandleImport, HandleExport, palette).Grid(row: 0),
+                SavedPlayersVisuals.RenderHeader(totalCount, HandleManualRefresh, isRefreshing, HandleImport, HandleExport, palette)
+                    .Padding(new Thickness(24, 24, 24, 12))
+                    .Grid(row: 0),
 
                 // 2. 工具栏 Toolbar（防抖搜索与清空、分类筛选）
                 SavedPlayersVisuals.RenderToolbar(
@@ -463,7 +465,9 @@ public sealed class SavedPlayersPage : Component
                     OnClearSearch,
                     filter,
                     setFilter,
-                    palette).Grid(row: 1),
+                    palette)
+                    .Padding(new Thickness(24, 8, 24, 0))
+                    .Grid(row: 1),
 
                 // 3. 列表区域（滚动到底自动加载玩家；相遇历史展开后仍由卡片内按钮翻页）
                 SavedPlayersMotion.List(
@@ -495,7 +499,9 @@ public sealed class SavedPlayersPage : Component
                         committedSearch,
                         motionNonce,
                         !loading && players.Count > 0),
-                    reducedMotion || highContrast).Grid(row: 2),
+                    reducedMotion || highContrast)
+                    .Padding(new Thickness(24, 0, 24, 16))
+                    .Grid(row: 2),
                 pendingDelete is { } target
                     ? ConfirmationDialog.Render(
                         T("savedPlayersPage.deleteConfirmTitle", "删除玩家记录"),
@@ -506,7 +512,6 @@ public sealed class SavedPlayersPage : Component
                         !deleteMutation.IsPending)
                     : null,
             ]
-        )
-        .Padding(20, 16, 20, 16);
+        );
     }
 }

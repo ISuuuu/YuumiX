@@ -1,10 +1,10 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools;
 
@@ -48,7 +48,7 @@ internal static class SkinPickerView
                         .Foreground(Theme.SecondaryText)
                         .HAlign(HorizontalAlignment.Center)
                         .Margin(new Thickness(0, 16, 0, 16))
-                )
+                ).HAlign(HorizontalAlignment.Stretch)
             );
         }
 

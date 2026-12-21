@@ -1,11 +1,11 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
-using YuumiX.App.Theming;
 using YuumiX.App.Controls;
-using YuumiX.Core.Localization;
+using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools.Models;
+using YuumiX.Core.Localization;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools;
 
@@ -100,7 +100,7 @@ internal static class FriendCleanerView
                     .Foreground(Theme.SecondaryText)
                     .HAlign(HorizontalAlignment.Center)
                     .Margin(new Thickness(0, 28, 0, 28))
-            );
+            ).HAlign(HorizontalAlignment.Stretch);
         }
         else
         {

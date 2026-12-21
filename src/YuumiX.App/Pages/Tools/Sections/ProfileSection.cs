@@ -1,10 +1,10 @@
-using YuumiX.App.Controls;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
+using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools.Sections;
 
@@ -99,38 +99,40 @@ internal static class ProfileSection
             i18n.T("tools.signature.title", "个性签名"),
             i18n.T("tools.signature.desc", "自定义修改你在客户端好友列表中展示的个性状态签名"),
             clickToExpand,
-            false,
-            VStack(8,
-                Body(i18n.T("tools.enterSignaturePlaceholder", "输入你想展示的个性化签名并应用："))
-                    .Foreground(Theme.SecondaryText),
-                Grid(
-                    [GridSize.Star(), GridSize.Auto],
-                    [GridSize.Auto],
-                    [
-                        TextBox(draft.Signature, v => setDraft(draft with { Signature = v }), i18n.T("tools.enterSignaturePlaceholder", "输入新个性签名内容..."))
-                            .Margin(new Thickness(0, 0, 8, 0))
-                            .AutomationName("签名内容输入")
-                            .Grid(row: 0, column: 0),
-                        Button(i18n.T("tools.updateSignatureBtn", "更新签名"), async () =>
-                        {
-                            if (string.IsNullOrWhiteSpace(draft.Signature))
+            SettingsStatus.Custom,
+            SettingsCardKit.ContentCard(
+                VStack(8,
+                    Caption(i18n.T("tools.enterSignaturePlaceholder", "输入你想展示的个性化签名并应用："))
+                        .Foreground(Theme.SecondaryText),
+                    Grid(
+                        [GridSize.Star(), GridSize.Auto],
+                        [GridSize.Auto],
+                        [
+                            TextBox(draft.Signature, v => setDraft(draft with { Signature = v }), i18n.T("tools.enterSignaturePlaceholder", "输入新个性签名内容..."))
+                                .Margin(new Thickness(0, 0, 8, 0))
+                                .AutomationName("签名内容输入")
+                                .Grid(row: 0, column: 0),
+                            Button(i18n.T("tools.updateSignatureBtn", "更新签名"), async () =>
                             {
-                                ui.Toast.Error("请输入有效的签名内容");
-                                return;
-                            }
-                            try
-                            {
-                                await ui.Tools.SetStatusMessageAsync(draft.Signature.Trim());
-                                setDraft(draft with { Signature = string.Empty });
-                                ui.Toast.Success("个性签名已成功更新");
-                            }
-                            catch (Exception ex)
-                            {
-                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"更新个性签名失败: {ex.Message}");
-                            }
-                        }).AutomationName("更新签名按钮").Grid(row: 0, column: 1),
-                    ])
-            ));
+                                if (string.IsNullOrWhiteSpace(draft.Signature))
+                                {
+                                    ui.Toast.Error("请输入有效的签名内容");
+                                    return;
+                                }
+                                try
+                                {
+                                    await ui.Tools.SetStatusMessageAsync(draft.Signature.Trim());
+                                    setDraft(draft with { Signature = string.Empty });
+                                    ui.Toast.Success("个性签名已成功更新");
+                                }
+                                catch (Exception ex)
+                                {
+                                    ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"更新个性签名失败: {ex.Message}");
+                                }
+                            }).AutomationName("更新签名按钮").Grid(row: 0, column: 1),
+                        ]))),
+            headerIcon: SettingsCardKit.Glyph(Icons.Edit),
+            hideStatusWhenExpanded: true);
 
         var profileBgCard = ToolsVisuals.ToolCard(
             ui,
@@ -138,93 +140,95 @@ internal static class ProfileSection
             i18n.T("tools.background.title", "生涯背景"),
             i18n.T("tools.background.desc", "在个人生涯主页展示任意指定的英雄皮肤插画背景"),
             clickToExpand,
-            false,
-            VStack(12,
-                Body(i18n.T("tools.browseSkinsDesc", "浏览英雄皮肤并预览应用，或直接输入皮肤 ID："))
-                    .Foreground(Theme.SecondaryText),
-                SkinPickerView.Render(
-                    bg.ChampInput,
-                    v => setBg(bg with { ChampInput = v }),
-                    bg.Loading,
-                    bg.Skins,
-                    bg.SkinIndex,
-                    idx => setBg(bg with { SkinIndex = idx }),
-                    async skinId =>
-                    {
-                        try
+            SettingsStatus.Custom,
+            SettingsCardKit.ContentCard(
+                VStack(12,
+                    Caption(i18n.T("tools.browseSkinsDesc", "浏览英雄皮肤并预览应用，或直接输入皮肤 ID："))
+                        .Foreground(Theme.SecondaryText),
+                    SkinPickerView.Render(
+                        bg.ChampInput,
+                        v => setBg(bg with { ChampInput = v }),
+                        bg.Loading,
+                        bg.Skins,
+                        bg.SkinIndex,
+                        idx => setBg(bg with { SkinIndex = idx }),
+                        async skinId =>
                         {
-                            await ui.Tools.SetProfileBackgroundAsync(skinId);
-                            ui.Toast.Success($"已成功将生涯背景设置为皮肤 [{skinId}]");
-                        }
-                        catch (Exception ex)
-                        {
-                            ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"设置背景失败: {ex.Message}");
-                        }
-                    },
-                    async () =>
-                    {
-                        var text = bg.ChampInput.Trim();
-                        int champId = 0;
-                        if (!int.TryParse(text, out champId))
-                        {
-                            var matched = champions.FirstOrDefault(c =>
-                                c.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
-                                || c.Alias.Contains(text, StringComparison.OrdinalIgnoreCase)
-                                || c.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
-                            if (matched is not null)
-                            {
-                                champId = matched.Id;
-                            }
-                        }
-
-                        if (champId <= 0)
-                        {
-                            ui.Toast.Error("未匹配到英雄，请输入有效英雄名称（如「安妮」）或数字 ID");
-                            return;
-                        }
-                        setBg(bg with { Loading = true });
-                        try
-                        {
-                            var skins = await ui.Tools.GetChampionSkinsAsync(champId);
-                            setBg(bg with { Skins = skins, SkinIndex = 0, Loading = false });
-                            ui.Toast.Success($"获取到 {skins.Count} 款皮肤");
-                        }
-                        catch (Exception ex)
-                        {
-                            ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"获取皮肤列表失败: {ex.Message}");
-                            setBg(bg with { Loading = false });
-                        }
-                    },
-                    ui.Palette
-                ),
-                Border(Empty()).Height(1).Background(Theme.DividerStroke).Margin(new Thickness(0, 4, 0, 4)),
-                Grid(
-                    [GridSize.Star(), GridSize.Auto],
-                    [GridSize.Auto],
-                    [
-                        TextBox(draft.SkinId, v => setDraft(draft with { SkinId = v }), i18n.T("tools.skinIdPlaceholder", "或直接输入皮肤 ID，如 1001"))
-                            .Margin(new Thickness(0, 0, 8, 0))
-                            .AutomationName("皮肤ID输入")
-                            .Grid(row: 0, column: 0),
-                        Button(i18n.T("tools.applySkinIdBtn", "直接应用皮肤 ID"), async () =>
-                        {
-                            if (!int.TryParse(draft.SkinId.Trim(), out var skinId))
-                            {
-                                ui.Toast.Error("请输入有效的数字皮肤 ID");
-                                return;
-                            }
                             try
                             {
                                 await ui.Tools.SetProfileBackgroundAsync(skinId);
-                                ui.Toast.Success($"已设置个人生涯背景为皮肤 [{skinId}]");
+                                ui.Toast.Success($"已成功将生涯背景设置为皮肤 [{skinId}]");
                             }
                             catch (Exception ex)
                             {
                                 ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"设置背景失败: {ex.Message}");
                             }
-                        }).AutomationName("直接应用皮肤ID").Grid(row: 0, column: 1),
-                    ])
-            ));
+                        },
+                        async () =>
+                        {
+                            var text = bg.ChampInput.Trim();
+                            int champId = 0;
+                            if (!int.TryParse(text, out champId))
+                            {
+                                var matched = champions.FirstOrDefault(c =>
+                                    c.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                    || c.Alias.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                    || c.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
+                                if (matched is not null)
+                                {
+                                    champId = matched.Id;
+                                }
+                            }
+
+                            if (champId <= 0)
+                            {
+                                ui.Toast.Error("未匹配到英雄，请输入有效英雄名称（如「安妮」）或数字 ID");
+                                return;
+                            }
+                            setBg(bg with { Loading = true });
+                            try
+                            {
+                                var skins = await ui.Tools.GetChampionSkinsAsync(champId);
+                                setBg(bg with { Skins = skins, SkinIndex = 0, Loading = false });
+                                ui.Toast.Success($"获取到 {skins.Count} 款皮肤");
+                            }
+                            catch (Exception ex)
+                            {
+                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"获取皮肤列表失败: {ex.Message}");
+                                setBg(bg with { Loading = false });
+                            }
+                        },
+                        ui.Palette
+                    ),
+                    Border(Empty()).Height(1).Background(Theme.DividerStroke).Margin(new Thickness(0, 4, 0, 4)),
+                    Grid(
+                        [GridSize.Star(), GridSize.Auto],
+                        [GridSize.Auto],
+                        [
+                            TextBox(draft.SkinId, v => setDraft(draft with { SkinId = v }), i18n.T("tools.skinIdPlaceholder", "或直接输入皮肤 ID，如 1001"))
+                                .Margin(new Thickness(0, 0, 8, 0))
+                                .AutomationName("皮肤ID输入")
+                                .Grid(row: 0, column: 0),
+                            Button(i18n.T("tools.applySkinIdBtn", "直接应用皮肤 ID"), async () =>
+                            {
+                                if (!int.TryParse(draft.SkinId.Trim(), out var skinId))
+                                {
+                                    ui.Toast.Error("请输入有效的数字皮肤 ID");
+                                    return;
+                                }
+                                try
+                                {
+                                    await ui.Tools.SetProfileBackgroundAsync(skinId);
+                                    ui.Toast.Success($"已设置个人生涯背景为皮肤 [{skinId}]");
+                                }
+                                catch (Exception ex)
+                                {
+                                    ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"设置背景失败: {ex.Message}");
+                                }
+                            }).AutomationName("直接应用皮肤ID").Grid(row: 0, column: 1),
+                        ]))),
+            headerIcon: SettingsCardKit.Glyph(Icons.Picture),
+            hideStatusWhenExpanded: true);
 
         bool isApexTier = SpoofTiers[spoof.TierIndex] is "CHALLENGER" or "GRANDMASTER" or "MASTER" or "UNRANKED";
 
@@ -234,9 +238,9 @@ internal static class ProfileSection
             i18n.T("tools.rankSpoof.title", "段位伪装"),
             i18n.T("tools.rankSpoof.desc", "在本地客户端及好友列表中伪造段位展示 (仅限视觉效果)"),
             clickToExpand,
-            false,
-            VStack(12,
-                ToolsVisuals.CardRow(i18n.T("tools.spoofQueueLabel", "排位队列类型:"),
+            SettingsStatus.Custom,
+            [
+                ToolsVisuals.SubCard(i18n.T("tools.spoofQueueLabel", "排位队列类型:"),
                     PixelComboBox.Render(spoofQueueLabels, spoof.QueueIndex, index =>
                     {
                         if (index >= 0 && index < spoofQueueLabels.Length)
@@ -244,7 +248,7 @@ internal static class ProfileSection
                             setSpoof(spoof with { QueueIndex = index });
                         }
                     }, automationName: "伪装队列选择", width: 180)),
-                ToolsVisuals.CardRow(i18n.T("tools.spoofTierLabel", "伪装段位级别:"),
+                ToolsVisuals.SubCard(i18n.T("tools.spoofTierLabel", "伪装段位级别:"),
                     PixelComboBox.Render(spoofTierLabels, spoof.TierIndex, index =>
                     {
                         if (index >= 0 && index < spoofTierLabels.Length)
@@ -252,7 +256,7 @@ internal static class ProfileSection
                             setSpoof(spoof with { TierIndex = index });
                         }
                     }, automationName: "伪装段位选择", width: 220)),
-                ToolsVisuals.CardRow(i18n.T("tools.spoofDivisionLabel", "伪装小段级别 (Division):"),
+                ToolsVisuals.SubCard(i18n.T("tools.spoofDivisionLabel", "伪装小段级别 (Division):"),
                     PixelComboBox.Render(spoofDivisionLabels, spoof.DivisionIndex, index =>
                     {
                         if (index >= 0 && index < spoofDivisionLabels.Length)
@@ -260,28 +264,26 @@ internal static class ProfileSection
                             setSpoof(spoof with { DivisionIndex = index });
                         }
                     }, automationName: "伪装小段选择", width: 180, isEnabled: !isApexTier)),
-                Grid(
-                    [GridSize.Star(), GridSize.Auto],
-                    [GridSize.Auto],
-                    [
-                        Body(i18n.T("tools.spoofNotice", "应用后好友列表中的名片即时显示此段位")).Foreground(Theme.SecondaryText).VAlign(VerticalAlignment.Center).Grid(row: 0, column: 0),
-                        Button(i18n.T("tools.applySpoofBtn", "应用伪装"), async () =>
+                ToolsVisuals.SubCard(
+                    i18n.T("tools.spoofNotice", "应用后好友列表中的名片即时显示此段位"),
+                    Button(i18n.T("tools.applySpoofBtn", "应用伪装"), async () =>
+                    {
+                        var q = SpoofQueues[spoof.QueueIndex];
+                        var t = SpoofTiers[spoof.TierIndex];
+                        var d = SpoofDivisions[spoof.DivisionIndex];
+                        try
                         {
-                            var q = SpoofQueues[spoof.QueueIndex];
-                            var t = SpoofTiers[spoof.TierIndex];
-                            var d = SpoofDivisions[spoof.DivisionIndex];
-                            try
-                            {
-                                await ui.Tools.SetRankSpoofAsync(q, t, d);
-                                ui.Toast.Success($"段位伪装已生效: {SpoofTierLabels[spoof.TierIndex]} {d}");
-                            }
-                            catch (Exception ex)
-                            {
-                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"应用段位伪装失败: {ex.Message}");
-                            }
-                        }).AutomationName("应用段位伪装").Grid(row: 0, column: 1),
-                    ])
-            ));
+                            await ui.Tools.SetRankSpoofAsync(q, t, d);
+                            ui.Toast.Success($"段位伪装已生效: {SpoofTierLabels[spoof.TierIndex]} {d}");
+                        }
+                        catch (Exception ex)
+                        {
+                            ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"应用段位伪装失败: {ex.Message}");
+                        }
+                    }).AutomationName("应用段位伪装")),
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.Tag),
+            hideStatusWhenExpanded: true);
 
         var onlineStatusCard = ToolsVisuals.ActionCard(
             ui,
@@ -290,7 +292,8 @@ internal static class ProfileSection
             HStack(8,
                 StatusButton(ui, i18n.T("tools.statusOnline", "在线"), "chat", "已切换为在线状态", "设为在线"),
                 StatusButton(ui, i18n.T("tools.statusAway", "离开"), "away", "已切换为离开状态", "设为离开"),
-                StatusButton(ui, i18n.T("tools.statusOffline", "隐身"), "offline", "已切换为隐身离线状态", "设为隐身")));
+                StatusButton(ui, i18n.T("tools.statusOffline", "隐身"), "offline", "已切换为隐身离线状态", "设为隐身")),
+            headerIcon: SettingsCardKit.Glyph(Icons.PersonPlaceholder));
 
         Element clearBadgesAction = Button(i18n.T("tools.clearAllBadgesBtn", "卸下全部勋章"),
             () => setConfirm(confirm with { ClearBadges = true }))
@@ -308,59 +311,61 @@ internal static class ProfileSection
             i18n.T("tools.badges.title", "挑战勋章与头像框"),
             i18n.T("tools.badges.desc", "装配/卸下展示的挑战勋章、称号与头像框"),
             clickToExpand,
-            false,
-            VStack(12,
-                HStack(8,
-                    clearBadgesAction,
-                    clearBorderAction
-                ),
-                Border(Empty()).Height(1).Background(Theme.DividerStroke).Margin(new Thickness(0, 4, 0, 4)),
-                ChallengePreferencesView.Render(
-                    challenges,
-                    challengesLoading,
-                    badge.SearchQuery,
-                    q => setBadge(badge with { SearchQuery = q }),
-                    badge.TierIndex,
-                    idx => setBadge(badge with { TierIndex = idx }),
-                    badge.TitleInput,
-                    v => setBadge(badge with { TitleInput = v }),
-                    badge.SelectedIds,
-                    id =>
-                    {
-                        var next = new List<long>(badge.SelectedIds);
-                        if (next.Contains(id))
+            SettingsStatus.Custom,
+            [
+                SettingsCardKit.ContentCard(
+                    HStack(8,
+                        clearBadgesAction,
+                        clearBorderAction)),
+                SettingsCardKit.ContentCard(
+                    ChallengePreferencesView.Render(
+                        challenges,
+                        challengesLoading,
+                        badge.SearchQuery,
+                        q => setBadge(badge with { SearchQuery = q }),
+                        badge.TierIndex,
+                        idx => setBadge(badge with { TierIndex = idx }),
+                        badge.TitleInput,
+                        v => setBadge(badge with { TitleInput = v }),
+                        badge.SelectedIds,
+                        id =>
                         {
-                            next.Remove(id);
-                        }
-                        else
-                        {
-                            if (next.Count >= 3)
+                            var next = new List<long>(badge.SelectedIds);
+                            if (next.Contains(id))
                             {
-                                ui.Toast.Error("最多只能同时佩戴 3 枚挑战勋章");
-                                return;
+                                next.Remove(id);
                             }
-                            next.Add(id);
-                        }
-                        setBadge(badge with { SelectedIds = next });
-                    },
-                    async () =>
-                    {
-                        try
+                            else
+                            {
+                                if (next.Count >= 3)
+                                {
+                                    ui.Toast.Error("最多只能同时佩戴 3 枚挑战勋章");
+                                    return;
+                                }
+                                next.Add(id);
+                            }
+                            setBadge(badge with { SelectedIds = next });
+                        },
+                        async () =>
                         {
-                            await ui.Tools.UpdatePlayerPreferencesAsync(badge.TitleInput.Trim(), badge.SelectedIds);
-                            ui.Toast.Success("已成功更新挑战称号与勋章配置");
-                        }
-                        catch (Exception ex)
-                        {
-                            ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"保存挑战配置失败: {ex.Message}");
-                        }
-                    },
-                    onReloadChallenges,
-                    ui.Palette
-                )
-            ));
+                            try
+                            {
+                                await ui.Tools.UpdatePlayerPreferencesAsync(badge.TitleInput.Trim(), badge.SelectedIds);
+                                ui.Toast.Success("已成功更新挑战称号与勋章配置");
+                            }
+                            catch (Exception ex)
+                            {
+                                ui.Toast.Error(ex.Message.Contains("未连接") ? "请先连接客户端" : $"保存挑战配置失败: {ex.Message}");
+                            }
+                        },
+                        onReloadChallenges,
+                        ui.Palette
+                    )),
+            ],
+            headerIcon: SettingsCardKit.Glyph(Icons.FavoriteStar),
+            hideStatusWhenExpanded: true);
 
-        return VStack(8, signatureCard, profileBgCard, rankSpoofCard, onlineStatusCard, badgesCard);
+        return VStack(4, signatureCard, profileBgCard, rankSpoofCard, onlineStatusCard, badgesCard);
     }
 
     /// <summary>在线状态三联按钮：按钮组无法被 ActionCard 的 IsEnabled 级联禁用，各自再禁一次。</summary>

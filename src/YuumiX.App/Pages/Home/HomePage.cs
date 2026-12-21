@@ -218,20 +218,27 @@ public sealed class HomePage : Component
                 Theme.SubtleFill,
                 Theme.ControlStroke,
                 padH: 8,
-                padV: 2));
+                padV: 2),
+            includeBottomMargin: false)
+            .Padding(new Thickness(24, 24, 24, 12))
+            .Grid(row: 0, column: 0);
 
         var mainContent = VStack(
             20,
-            pageHeader,
             RenderSummonerCard(homeResource, nav, i18n, reducedMotion, highContrast),
             RenderGamePhaseCard(gamePhase, connState, i18n),
             RenderQuickAccess(nav, i18n)
-        );
-
-        var scrollContent = ScrollViewer(
-            mainContent.Padding(0, 0, 16, 32)
         )
-        .IsTabStop(true);
+        .HAlign(HorizontalAlignment.Stretch)
+        .Padding(new Thickness(24, 8, 24, 48));
+
+        var scrollContent = (ScrollViewer(mainContent) with
+        {
+            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
+        })
+        .HorizontalScrollMode(Microsoft.UI.Xaml.Controls.ScrollMode.Disabled)
+        .IsTabStop(true)
+        .Grid(row: 1, column: 0);
 
         // 右下角猫咪 Logo（无障碍合规：隐藏且不可点）
         var cornerLogo = Image(AppAssets.LogoUri)
@@ -242,15 +249,16 @@ public sealed class HomePage : Component
             .IsHitTestVisible(false)
             .HorizontalAlignment(HorizontalAlignment.Right)
             .VerticalAlignment(VerticalAlignment.Bottom)
-            .Margin(0, 0, 36, 36);
+            .Margin(0, 0, 24, 24)
+            .Grid(row: 0, rowSpan: 2, column: 0);
 
         return Grid(
             [GridSize.Star()],
-            [GridSize.Star()],
+            [GridSize.Auto, GridSize.Star()],
+            pageHeader,
             scrollContent,
             cornerLogo
-        )
-        .Padding(32, 24);
+        );
     }
 
     /// <summary>
@@ -461,8 +469,8 @@ public sealed class HomePage : Component
                 4,
                 HStack(
                     8,
-                    Subtitle(i18n.T("home.gamePhase", "游戏阶段") + "：" + phaseTitle)
-                        .HeadingLevel(AutomationHeadingLevel.Level2)
+                    BodyLarge(i18n.T("home.gamePhase", "游戏阶段") + "：" + phaseTitle)
+                        .SemiBold()
                         .VAlign(VerticalAlignment.Center),
                     Badge.Create(
                         Caption("进行中").Foreground(Theme.Accent),

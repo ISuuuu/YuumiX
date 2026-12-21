@@ -1,10 +1,10 @@
-using YuumiX.App.Controls;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
+using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Tools.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Tools;
 
@@ -101,7 +101,7 @@ internal static class ChallengePreferencesView
                     .Foreground(Theme.SecondaryText)
                     .HAlign(HorizontalAlignment.Center)
                     .Margin(new Thickness(0, 20, 0, 20))
-            );
+            ).HAlign(HorizontalAlignment.Stretch);
         }
         else
         {

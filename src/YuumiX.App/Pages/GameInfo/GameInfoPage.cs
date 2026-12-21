@@ -249,7 +249,7 @@ public sealed class GameInfoPage : Component
             : rawContent;
 
         return Border(content)
-            .Padding(8, 16, 24, 16)
+            .Padding(16)
             .HAlign(HorizontalAlignment.Stretch)
             .VAlign(VerticalAlignment.Stretch);
     }

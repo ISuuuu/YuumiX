@@ -105,10 +105,9 @@ public sealed class NoticePage : Component
             [GridSize.Star()],
             [GridSize.Auto, GridSize.Star()],
             [
-                header.Grid(row: 0, column: 0),
+                header.Padding(new Thickness(24, 24, 24, 12)).Grid(row: 0, column: 0),
                 body.Grid(row: 1, column: 0),
-            ])
-            .Padding(24);
+            ]);
     }
 
     /// <summary>加载态：对齐旧 notice-popup-status 的 spinner + 提示。</summary>
@@ -123,7 +122,8 @@ public sealed class NoticePage : Component
             Body("正在获取最新公告...")
                 .Foreground(Theme.SecondaryText))
         .HAlign(HorizontalAlignment.Center)
-        .VAlign(VerticalAlignment.Center);
+        .VAlign(VerticalAlignment.Center)
+        .Padding(24);
     }
 
     /// <summary>错误态：对齐旧 notice-popup-status 的错误提示 + 重试按钮。</summary>
@@ -145,7 +145,8 @@ public sealed class NoticePage : Component
             Button("重试", retry)
                 .Padding(24, 6))
         .HAlign(HorizontalAlignment.Center)
-        .VAlign(VerticalAlignment.Center);
+        .VAlign(VerticalAlignment.Center)
+        .Padding(24);
     }
 
     /// <summary>内容态：缓存提示（可选）+ 公告卡片。</summary>
@@ -173,14 +174,14 @@ public sealed class NoticePage : Component
                 VStack(12, NoticeMarkdown.RenderBlocks(view.Markdown ?? string.Empty)))
             .Padding(24)
             .CornerRadius(YuumiTheme.OverlayRadius)
-            .Background(Theme.SolidBackground)
+            .Background(Theme.CardBackground)
             .WithBorder(Theme.CardStroke, 1);
 
         string? trigger = NoticeMotion.BuildTrigger(reloadTick, view.Markdown);
         blocks.Add(NoticeMotion.Content(card, trigger, skipMotion));
 
         return (ScrollViewer(
-            VStack(16, blocks.ToArray()).Padding(0, 16, 0, 0).HAlign(HorizontalAlignment.Stretch)) with
+            VStack(16, blocks.ToArray()).Padding(new Thickness(24, 8, 24, 48)).HAlign(HorizontalAlignment.Stretch)) with
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         })

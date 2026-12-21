@@ -167,4 +167,36 @@ public static class Icons
 
     /// <summary>信息：关于 YuumiX。</summary>
     public const string Info = "\uE946";
+
+    // —— 工具页卡片图标（Segoe MDL2 Assets / Fluent Icons 共有字形，确保 Win10/Win11 均不方框）——
+
+    /// <summary>切换箭头：自动接受交换请求。</summary>
+    public const string Switch = "\uE8AB";
+
+    /// <summary>闪电：自动设置召唤师技能。</summary>
+    public const string Lightning = "\uE945";
+
+    /// <summary>眼睛：观战。</summary>
+    public const string Eye = "\uE7B3";
+
+    /// <summary>加号：自动创建大厅。</summary>
+    public const string Add = "\uE710";
+
+    /// <summary>锁：游戏设置锁定。</summary>
+    public const string Lock = "\uE72E";
+
+    /// <summary>电源：快速重启客户端。</summary>
+    public const string Power = "\uE7E8";
+
+    /// <summary>编辑：个性签名。</summary>
+    public const string Edit = "\uE70F";
+
+    /// <summary>图片：生涯背景。</summary>
+    public const string Picture = "\uE8B9";
+
+    /// <summary>标签：段位伪装。</summary>
+    public const string Tag = "\uE8EC";
+
+    /// <summary>盾牌：自动禁用英雄。</summary>
+    public const string Shield = "\uEA18";
 }

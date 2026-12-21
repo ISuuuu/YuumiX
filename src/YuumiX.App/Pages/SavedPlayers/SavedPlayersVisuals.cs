@@ -61,7 +61,8 @@ internal static class SavedPlayersVisuals
             title,
             description: desc,
             badge: badge,
-            actions: actions);
+            actions: actions,
+            includeBottomMargin: false);
     }
 
     /// <summary>搜索框与筛选 Tabs</summary>
@@ -81,14 +82,23 @@ internal static class SavedPlayersVisuals
         var filterMultipleText = i18n?.T("savedPlayersPage.filterMultiple", "多次相遇") ?? "多次相遇";
 
         var clearBtn = !string.IsNullOrEmpty(searchDraft)
-            ? Button(Caption("✕"), onClearSearch)
+            ? Button(
+                Caption(Icons.Cancel)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.SecondaryText),
+                onClearSearch)
+                .GhostButton()
+                .CornerRadius(YuumiTheme.ControlRadius)
+                .Width(32)
+                .Height(32)
+                .Padding(new Thickness(0))
+                .ToolTip("清空搜索")
                 .AutomationName("清空搜索")
-                .Padding(4, 2)
                 .VerticalAlignment(VerticalAlignment.Center)
             : null;
 
         var searchBox = HStack(
-            6,
+            8,
             TextBox(
                 searchDraft,
                 onSearchInput,
@@ -102,7 +112,7 @@ internal static class SavedPlayersVisuals
         .VerticalAlignment(VerticalAlignment.Center);
 
         var filterGroup = HStack(
-            6,
+            8,
             RenderFilterButton(filterAllText, "all", filter, setFilter),
             RenderFilterButton(filterTaggedText, "tagged", filter, setFilter),
             RenderFilterButton(filterMultipleText, "multiple", filter, setFilter)

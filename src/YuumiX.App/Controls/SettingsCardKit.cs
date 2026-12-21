@@ -89,11 +89,12 @@ public static class SettingsCardKit
     /// </summary>
     public static Element ContentCard(Element content) =>
         SettingsCard(
-            contentAlignment: ContentAlignment.Left,
+            contentAlignment: ContentAlignment.Vertical,
             isClickEnabled: false,
             isActionIconVisible: false,
             content: content.HAlign(HorizontalAlignment.Stretch))
-        .HAlign(HorizontalAlignment.Stretch);
+        .HAlign(HorizontalAlignment.Stretch)
+        .HorizontalContentAlignment(HorizontalAlignment.Stretch);
 
     /// <summary>原生开关控件封装：自动注入多语言开/关文本，避免未显式设置时回退系统默认语言。</summary>
     public static Element Switch(

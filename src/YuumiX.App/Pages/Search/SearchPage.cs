@@ -664,7 +664,7 @@ public sealed class SearchPage : Component<SearchPageProps>
                         () => setClearHistoryOpen(false), palette),
                 ]) with
         { RowSpacing = 8 })
-            .Padding(12)
+            .Padding(20, 16, 20, 16)
             .HAlign(HorizontalAlignment.Stretch)
             .VAlign(VerticalAlignment.Stretch);
     }
