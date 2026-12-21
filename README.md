@@ -56,7 +56,7 @@
 
 ### 路人集
 
-- 自动记录同局玩家与偶遇次数 
+- 自动记录同局玩家与偶遇次数
 - 可自定义标签、置顶，选人阶段自动提醒遇到过的玩家
 
 ### 工具箱
@@ -73,14 +73,14 @@
 
 ## 技术栈
 
-| 层级     | 技术选型                                 | 说明                                |
-| -------- | ---------------------------------------- | ----------------------------------- |
-| UI 框架  | Microsoft.UI.Reactor `0.1.0-preview.18`  | 基于 WinUI 3 的声明式组件化 C# 框架 |
-| 平台层   | Windows App SDK `2.6.5`、WinUI 3         | Windows 现代桌面应用基础设施        |
-| 运行时   | .NET 11（`net11.0-windows10.0.22621.0`） | 由 `global.json` 锁定 SDK 版本      |
-| 领域层   | `YuumiX.Core`（`net11.0`）               | 纯 C# 类库，零 UI 依赖，便于单测    |
-| 打包部署 | 自包含发布 + Inno Setup 6                 | 不发 MSIX 包（`WindowsPackageType=None`），同时出安装版与便携版，两者均免装运行时 |
-| 目标平台 | x64                                      |                                     |
+| 层级     | 技术选型                                 | 说明                                                                              |
+| -------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
+| UI 框架  | Microsoft.UI.Reactor `0.1.0-preview.18`  | 基于 WinUI 3 的声明式组件化 C# 框架                                               |
+| 平台层   | Windows App SDK `2.6.5`、WinUI 3         | Windows 现代桌面应用基础设施                                                      |
+| 运行时   | .NET 11（`net11.0-windows10.0.22621.0`） | 由 `global.json` 锁定 SDK 版本                                                    |
+| 领域层   | `YuumiX.Core`（`net11.0`）               | 纯 C# 类库，零 UI 依赖，便于单测                                                  |
+| 打包部署 | 自包含发布 + Inno Setup 6                | 不发 MSIX 包（`WindowsPackageType=None`），同时出安装版与便携版，两者均免装运行时 |
+| 目标平台 | x64                                      |                                                                                   |
 
 **架构要点**
 
@@ -117,27 +117,33 @@ dotnet publish src/YuumiX.App/YuumiX.App.csproj -c Release -r win-x64 --self-con
 
 `--self-contained true` 不能省略：.NET 6 起 `publish -r <rid>` 不再隐式自包含，漏掉它产出的是框架依赖包，在未安装 .NET 11 运行时的机器上无法启动。
 
+发布 Native AOT 版（正式发布使用此方式）：
+
+```powershell
+dotnet publish src/YuumiX.App/YuumiX.App.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:PublishAot=true -o artifacts/publish-aot
+```
+
 ## 质量门禁
 
 代码规范与验收标准见 [AGENTS.md](AGENTS.md)，提交前须全部通过：
 
-| 门禁     | 内容                                                                                                              |
-| -------- | ----------------------------------------------------------------------------------------------------------------- |
-| 构建     | `dotnet build --no-incremental` 0 警告 0 错误（增量模式会吞分析器告警）                                           |
-| 禁用 API | `BannedApiAnalyzers`：`ScrollView`、`FontWeights`、`ContentDialog.ShowAsync` 等直接编译失败                        |
-| 源码扫描 | `tests/YuumiX.SourceScan.Tests` 拦截硬编码颜色、字号字面量、非 4 倍数间距                                          |
-| 单元测试 | `YuumiX.Core.Tests` 与 `YuumiX.App.Tests`，LCU 交互由 `YuumiX.Testing.Lcu` 提供本地仿真                            |
-| 发布校验 | 流水线校验 `Assets` 完整性与程序集版本、tag 一致                                                                  |
+| 门禁     | 内容                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------- |
+| 构建     | `dotnet build --no-incremental` 0 警告 0 错误（增量模式会吞分析器告警）                     |
+| 禁用 API | `BannedApiAnalyzers`：`ScrollView`、`FontWeights`、`ContentDialog.ShowAsync` 等直接编译失败 |
+| 源码扫描 | `tests/YuumiX.SourceScan.Tests` 拦截硬编码颜色、字号字面量、非 4 倍数间距                   |
+| 单元测试 | `YuumiX.Core.Tests` 与 `YuumiX.App.Tests`，LCU 交互由 `YuumiX.Testing.Lcu` 提供本地仿真     |
+| 发布校验 | 流水线校验 `Assets` 完整性与程序集版本、tag 一致                                            |
 
 ## 必读文档
 
-| 文档                                      | 作用                                     |
-| ----------------------------------------- | ---------------------------------------- |
-| [开发强制约定](AGENTS.md)                 | 工程目录结构、排版/颜色/控件规范、Reactor 约束与提交门禁 |
-| [架构与实施规范](docs/internal/docbak/architecture.md)    | 分层契约、目录规划、选型决策（ADR 系列） |
-| [架构验证报告](docs/internal/docbak/validation-report.md) | 技术路线与关键能力验证记录               |
-| [联机验证清单](docs/internal/docbak/live-verification.md) | 真实客户端环境联机实测验收指南           |
-| [更新日志](CHANGELOG.md)                  | 各版本面向用户的变更                     |
+| 文档                                                      | 作用                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| [开发强制约定](AGENTS.md)                                 | 工程目录结构、排版/颜色/控件规范、Reactor 约束与提交门禁 |
+| [架构与实施规范](docs/internal/docbak/architecture.md)    | 分层契约、目录规划、选型决策（ADR 系列）                 |
+| [架构验证报告](docs/internal/docbak/validation-report.md) | 技术路线与关键能力验证记录                               |
+| [联机验证清单](docs/internal/docbak/live-verification.md) | 真实客户端环境联机实测验收指南                           |
+| [更新日志](CHANGELOG.md)                                  | 各版本面向用户的变更                                     |
 
 ## 参与贡献
 
