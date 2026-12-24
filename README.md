@@ -75,7 +75,7 @@
 
 | 层级     | 技术选型                                 | 说明                                                                              |
 | -------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
-| UI 框架  | Microsoft.UI.Reactor `0.1.0-preview.18`  | 基于 WinUI 3 的声明式组件化 C# 框架                                               |
+| UI 框架  | Microsoft.UI.Reactor `0.1.0-preview.19`  | 基于 WinUI 3 的声明式组件化 C# 框架                                               |
 | 平台层   | Windows App SDK `2.6.5`、WinUI 3         | Windows 现代桌面应用基础设施                                                      |
 | 运行时   | .NET 11（`net11.0-windows10.0.22621.0`） | 由 `global.json` 锁定 SDK 版本                                                    |
 | 领域层   | `YuumiX.Core`（`net11.0`）               | 纯 C# 类库，零 UI 依赖，便于单测                                                  |
@@ -103,7 +103,7 @@
 dotnet restore YuumiX.slnx                                                               # 还原依赖
 dotnet build YuumiX.slnx                                                                 # 构建
 dotnet run --project src/YuumiX.App                                                      # 运行主应用
-dotnet run --project src/YuumiX.App/YuumiX.App.csproj -p:Platform=x64 -- --devtools run  # 带 Devtools 启动（支持热重载与元素树检视）
+dotnet run --project src/YuumiX.App/YuumiX.App.csproj -p:Platform=x64 -- --devtools run  # 组件预览宿主（常规检查/调试使用 winapp run . --devtools on）
 dotnet test YuumiX.slnx                                                                  # 执行测试
 ```
 

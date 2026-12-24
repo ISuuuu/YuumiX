@@ -8,18 +8,18 @@
   <ItemGroup>
     <!--
       Windows App SDK 必须是 2.x 版本线：
-      Microsoft.UI.Reactor 0.1.0-preview.18 依赖 Microsoft.WindowsAppSDK.WinUI >= 2.2.1，
+      Microsoft.UI.Reactor 0.1.0-preview.19 依赖 Microsoft.WindowsAppSDK.WinUI >= 2.2.1，
       而 Windows App SDK 1.8 携带的是 WinUI 1.8，会触发 NU1107 版本冲突。
     -->
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
-    <PackageVersion Include="Microsoft.UI.Reactor" Version="0.1.0-preview.18" />
+    <PackageVersion Include="Microsoft.UI.Reactor" Version="0.1.0-preview.19" />
     <!--
-      Reactor Devtools 宿主：提供 Element 树检视、截图、点击/输入、hook 状态读取。
-      只在 Debug 配置下引用（见 YuumiX.App.csproj），Release 不得携带。
-      版本必须与 Microsoft.UI.Reactor 严格一致：devtools 依赖 Reactor.Advanced 的
-      内部类型，跨版本会出现类型不匹配。
+      Reactor Devtools 宿主（0.1.0-preview.19 起上游已标记为 deprecated）：
+      仅保留用于 VS / VS Code 组件预览宿主，常规应用检查已改用 winapp CLI 的 WinUI DevTools 模式。
+      只在 Debug 配置下引用（见 YuumiX.App.csproj，Debug-only 不触发 REACTOR_DEVTOOLS_001），Release 不得携带。
+      版本必须与 Microsoft.UI.Reactor 严格一致：跨版本会加载失败或类型不匹配。
     -->
-    <PackageVersion Include="Microsoft.UI.Reactor.Devtools" Version="0.1.0-preview.18" />
+    <PackageVersion Include="Microsoft.UI.Reactor.Devtools" Version="0.1.0-preview.19" />
     <!--
       显式钉住 WinUI 子包版本：WASDK 2.6.5 将所有组件子包统一对齐为 2.6.5。
       CommunityToolkit 的 SettingsControls 依赖 WinUI >= 1.8.260204000，2.6.5 满足该下限，
@@ -50,12 +50,12 @@
       NU1605/NU1603）。版本号与 global.json 的 SDK 版本保持一致。
     -->
     <!-- 领域层：DI 与日志（架构文档「五、依赖选型」） -->
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <!-- 云端服务：SignalR 客户端（requirements-settings.md S5，对应旧 signalr.rs 的手写协议栈；
          官方客户端自带协商/握手/自动重连，替代旧实现的 tokio-tungstenite 手工封装） -->
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

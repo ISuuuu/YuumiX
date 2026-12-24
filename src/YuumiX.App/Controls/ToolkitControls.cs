@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.WinUI.Controls;
+using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Reactor.Core.V1Protocol;
 using Microsoft.UI.Reactor.Core.V1Protocol.Descriptor;
@@ -18,7 +19,7 @@ namespace YuumiX.App.Controls;
 /// 设置项的标准容器：左侧标题/描述，右侧 content 槽位，内置 hover/pressed/focus/描边/圆角。
 /// </summary>
 [GenerateReactorWrapper(typeof(SettingsCard), RegisterAssembly = false)]
-[WrapElementSlot("HeaderIcon")]
+[NamesContentFrom("Header")]
 public partial record SettingsCardElement;
 
 /// <summary>
@@ -30,7 +31,7 @@ public partial record SettingsCardElement;
 /// </list>
 /// </summary>
 [GenerateReactorWrapper(typeof(SettingsExpander), RegisterAssembly = false)]
-[WrapElementSlot("HeaderIcon")]
+[NamesContentFrom("Header")]
 [WrapManual("Content")]
 public partial record SettingsExpanderElement
 {
@@ -38,7 +39,7 @@ public partial record SettingsExpanderElement
 
     public static SettingsExpanderElement SettingsExpander(
         Element? content,
-        Element? headerIcon = null,
+        IconData? headerIcon = null,
         params object[] items) =>
         SettingsExpander(headerIcon: headerIcon, items: items) with { Content = content };
 

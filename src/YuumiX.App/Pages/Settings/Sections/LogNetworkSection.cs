@@ -158,7 +158,7 @@ internal static class LogLevelRevealState
 /// 按下期间任意释放 / 离开 / 系统打断 / 指针捕获转移都会取消计时；
 /// 显示状态存于本组件 UseState，写回时镜像到 <see cref="LogLevelRevealState"/>（缩放切档整树重建后恢复）。
 /// </summary>
-public sealed record LogLevelRevealHostProps(string Title, string Description, Element PixelCombo, Element LegacyCombo, Element? HeaderIcon = null);
+public sealed record LogLevelRevealHostProps(string Title, string Description, Element PixelCombo, Element LegacyCombo, IconData? HeaderIcon = null);
 
 public sealed class LogLevelRevealHost : Component<LogLevelRevealHostProps>
 {

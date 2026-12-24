@@ -60,9 +60,9 @@
   </ItemGroup>
 
   <!--
-    Reactor Devtools（仅 Debug）：开启后应用会在 %TEMP%/reactor-devtools/ 写 lockfile，
-    由 `mur devtools <verb>` 自动发现会话，实现截图 / 元素树 / 点击 / hook 状态读取。
-    这是 AGENTS.md §1.2「观感类改动必须用 Reactor devtools 截图对比验证」得以执行的前提。
+    Reactor Devtools（仅 Debug）：0.1.0-preview.19 起上游已标记 deprecated，
+    仅保留用于 VS / VS Code 组件预览宿主；常规运行时检查与截图已改用 winapp CLI 的 WinUI DevTools 模式。
+    保留 Reactor.DevtoolsSupport 开关供 WinUI DevTools 读取 C# 源码位置。
 
     Release 不引：devtools 带本地 HTTP 监听与按名反射调用入口，且会让裁剪/AOT 分析器报未标注的反射。
     两道闸都要齐——缺包则能力不存在，缺开关则能力不启用，缺一不可。

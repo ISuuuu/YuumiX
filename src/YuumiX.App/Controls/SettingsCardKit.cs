@@ -67,15 +67,14 @@ public static class SettingsCardKit
         Caption(text ?? StatusText(status)).Foreground(StatusColor(status));
 
     /// <summary>原生字形图标工厂（走 <see cref="Icons.FontFamily"/>，字号与颜色由 SettingsCard 模板接管）。</summary>
-    public static Element Glyph(string glyph) => Icon(FontIcon(glyph, Icons.FontFamily));
+    public static IconData Glyph(string glyph) => FontIcon(glyph, Icons.FontFamily);
 
     /// <summary>单行卡片：标题与描述交给 SettingsCard，右侧 content 槽位放操作控件；描述为空时自动隐藏描述槽。</summary>
-    public static Element Card(string header, string? description, Element? control = null, Element? headerIcon = null)
+    public static Element Card(string header, string? description, Element? control = null, IconData? headerIcon = null)
     {
-        Optional<object> desc = description is { Length: > 0 } text ? text : default(Optional<object>);
         return SettingsCard(
             header: header,
-            description: desc,
+            description: description is { Length: > 0 } text ? text : null,
             headerIcon: headerIcon,
             isClickEnabled: false,
             isActionIconVisible: false,
@@ -125,7 +124,7 @@ public static class SettingsCardKit
         bool value,
         Action<bool> onChanged,
         string? automationName = null,
-        Element? headerIcon = null) =>
+        IconData? headerIcon = null) =>
         Card(
             header,
             description,
@@ -143,7 +142,7 @@ public static class SettingsCardKit
         YuumiPalette palette,
         int step = 1,
         string? automationName = null,
-        Element? headerIcon = null) =>
+        IconData? headerIcon = null) =>
         Card(
             header,
             description,
@@ -183,7 +182,7 @@ public static class SettingsCardKit
         SettingsStatus status,
         Element? headerControl,
         Element[] innerItems,
-        Element? headerIcon = null,
+        IconData? headerIcon = null,
         string? statusText = null) =>
         SettingsExpander(
             header: header,
@@ -203,7 +202,7 @@ public static class SettingsCardKit
         SettingsStatus status,
         Element? headerControl,
         Element innerContent,
-        Element? headerIcon = null,
+        IconData? headerIcon = null,
         string? statusText = null) =>
         Expander(header, description, status, headerControl, [innerContent], headerIcon, statusText);
 

@@ -490,7 +490,7 @@ public sealed class SettingsPage : Component
         // 点击页面空白处时，WinUI 会把焦点下发给滚动容器内容里的「第一个可聚焦控件」，
         // 本页即「LCU API 并发数」的 NumberBox —— 光标会莫名其妙跳进那个输入框。
         // 让滚动容器自身成为可聚焦元素后，焦点停在容器上，不再下发给子控件。
-        // 用修饰符而非 .Set(...)：控件走池回收，Set 写入会在重渲染时被重置（REACTOR_POOL_001）。
+        // 用修饰符而非 .Set(...)：控件走池回收，Set 写入会每次重渲染重放并触发 REACTOR_MOD_002（原 REACTOR_POOL_001）。
         .IsTabStop(true);
 
         return Grid(

@@ -36,9 +36,9 @@ internal static class PlayerColumnVisuals
 
     /// <summary>
     /// 招牌星标 path 数据：8×8 墨迹盒五角星，中心 (4,4)、外半径 4、内外比 0.5（旧版 SVG viewBox24 等比缩放）。
-    /// 必须走 <c>PathDataString</c>（reconciler 经 PathDataParser 惰性解析）——代码构造的 PathGeometry 直接赋
+    /// 必须走 <c>PathDataString</c>（由 WinUI 原生路径转换器解析）——代码构造的 PathGeometry 直接赋
     /// <c>Data</c> 会被 WinUI 拒绝（Value does not fall within the expected range，实测见 2026-11-01）。
-    /// 仅用解析器支持的绝对 M/L/Z 命令，数字字面量免运行时格式化。
+    /// 使用绝对 M/L/Z 路径命令，数字字面量免运行时格式化。
     /// </summary>
     private const string StarPathData = "M4 0L5.18 2.38L7.8 2.76L5.9 4.62L6.35 7.24L4 6L1.65 7.24L2.1 4.62L0.2 2.76L2.82 2.38Z";
 

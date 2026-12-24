@@ -90,13 +90,13 @@ internal static class ToolsVisuals
         string title,
         string description,
         Element control,
-        Element? headerIcon = null) =>
+        IconData? headerIcon = null) =>
         SettingsCardKit.Card(title, description, Guard(ui, control), headerIcon: headerIcon);
 
     /// <summary>
     /// 可折叠工具卡片（委托给原生 SettingsExpander）：
     /// 展开区多行项必须拆成 SettingsCard[]，整块自定义表单走 SettingsCardKit.ContentCard，
-    /// 由 <see cref="SettingsCardKit.Expander(string,string,SettingsStatus,Element?,Element[],Element?,string?)"/> 自动归一化兜底。
+    /// 由 <see cref="SettingsCardKit.Expander(string,string,SettingsStatus,Element?,Element[],IconData?,string?)"/> 自动归一化兜底。
     /// 离线守卫：未连接时强制收起并禁用，保留展开记忆（ExpandedKeys）待重连后恢复。
     /// </summary>
     public static Element ToolCard(
@@ -107,7 +107,7 @@ internal static class ToolsVisuals
         string statusText,
         SettingsStatus status,
         Element[] innerItems,
-        Element? headerIcon = null,
+        IconData? headerIcon = null,
         bool hideStatusWhenExpanded = false) =>
         Component<ToolExpander, ToolExpanderProps>(
             new ToolExpanderProps(
@@ -133,7 +133,7 @@ internal static class ToolsVisuals
         string statusText,
         SettingsStatus status,
         Element innerContent,
-        Element? headerIcon = null,
+        IconData? headerIcon = null,
         bool hideStatusWhenExpanded = false) =>
         ToolCard(ui, key, title, description, statusText, status, [innerContent], headerIcon, hideStatusWhenExpanded);
 
@@ -147,7 +147,7 @@ internal static class ToolsVisuals
         bool IsExpanded,
         bool IsLcuConnected,
         Element[] InnerItems,
-        Element? HeaderIcon,
+        IconData? HeaderIcon,
         Action<string, bool> OnExpandedChanged);
 
     private sealed class ToolExpander : Component<ToolExpanderProps>

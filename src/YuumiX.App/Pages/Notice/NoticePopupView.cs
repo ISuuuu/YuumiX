@@ -214,7 +214,7 @@ public sealed class NoticePopupView : Component<NoticePopupProps>
             })
                 .HorizontalScrollMode(ScrollMode.Disabled)
                 // 滚动容器焦点约定：阻止点击正文时把焦点下发给第一个可聚焦控件（见项目记忆）。
-                // 用修饰符而非 .Set(...)：ScrollViewer 走池回收，Set 写入会在重渲染时被重置（REACTOR_POOL_001）。
+                // 用修饰符而非 .Set(...)：ScrollViewer 走池回收，Set 写入会每次重渲染重放并触发 REACTOR_MOD_002（原 REACTOR_POOL_001）。
                 .IsTabStop(true)
                 .MaxHeight(240));
 

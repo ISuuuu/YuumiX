@@ -1,7 +1,7 @@
 # AGENTS.md — YuumiX 开发强制约定
 
 > 本文件对本仓库的**所有**代码改动生效，优先级高于个人偏好与"看起来能跑"。
-> 技术栈固定：**WinUI 3（Windows App SDK 2.6.x）+ Microsoft.UI.Reactor 0.1.0-preview.18 + .NET 11**。
+> 技术栈固定：**WinUI 3（Windows App SDK 2.6.x）+ Microsoft.UI.Reactor 0.1.0-preview.19 + .NET 11**。
 > 目标是**原生 Fluent Design**：字号、颜色、圆角、间距、控件一律走框架语义层，不手搓视觉。
 > 详细方案见 `docs/internal/docbak/ui-native-fluent-plan.md`；架构决策见 `docs/internal/docbak/architecture.md` 的 ADR 系列。
 > **注意**：`docs/internal/` 在 `.gitignore` 中，不随仓库分发（`docs/` 用作 GitHub Pages 站点目录），上述及下文引用的文档仅作者本地可见；
@@ -21,7 +21,7 @@
 **唯一真源**（版本与 `Directory.Packages.props` 严格一致，勿用其它版本）：
 
 ```
-~/.nuget/packages/microsoft.ui.reactor/0.1.0-preview.18/agentkit/plugins/reactor/skills/
+~/.nuget/packages/microsoft.ui.reactor/0.1.0-preview.19/agentkit/plugins/reactor/skills/
 ```
 
 > 若当前环境 NuGet 包内未携带 `agentkit/plugins/reactor/skills/`，则改查下方同版本用户级副本 `~/.workbuddy/skills/reactor/skills/reactor.api.txt`（镜像 `~/.agent/skills/reactor/skills/`）。
@@ -157,15 +157,15 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 - 观感类改动必须用 Reactor devtools 截图对比验证，不要肉眼反复试、更不要靠改字号/字重"救"清晰度。
     - **Devtools 能力已接入（Debug-only）**：`YuumiX.App.csproj` 有 `'$(Configuration)' == 'Debug'` 条件项组，
       含 `Microsoft.UI.Reactor.Devtools` 包引用 + `<RuntimeHostConfigurationOption Include="Reactor.DevtoolsSupport" Value="true" Trim="true" />`。
+      `0.1.0-preview.19` 起上游已将 `Microsoft.UI.Reactor.Devtools` 标记为 deprecated（Debug-only 引用不触发 `REACTOR_DEVTOOLS_001`），仅保留用于 VS / VS Code 组件预览宿主。
       Release 由 Reactor 包自带的 targets 兜底为 `false`（包内默认 `Value="false"`，last-write-wins），且**不携带** devtools dll。
-    - **启动方式**：命令行 `dotnet run --project src/YuumiX.App/YuumiX.App.csproj -p:Platform=x64 -- --devtools run`（已编译跳过构建可加 `--no-build`，或直接给 `YuumiX.exe` 传 `--devtools`），VS 中直接选择 `YuumiX (Devtools)` profile（定义于 `Properties/launchSettings.json`）。
-    - **CLI 门禁与调试**（直接使用官方 `mur` 工具，已在用户级 `PATH`：`~/.workbuddy/skills/reactor/bin/x64/mur.exe`，禁止编写临时 `.py` 脚本替代）：
-        - 编译及分析器门禁（日常必跑）：`mur check src/YuumiX.App/YuumiX.App.csproj -- -p:Platform=x64`
-        - 交互/截图工作流（应用启动后）：
-          - `mur devtools session list`（确认会话就绪）
-          - `mur devtools screenshot --out artifacts/shot.png`（截图落盘）
-          - `mur devtools tree --view summary`（转储元素树）
-          - `mur devtools shutdown`（关闭应用并释放构建输出锁）
+    - **启动方式**：命令行 `dotnet run --project src/YuumiX.App/YuumiX.App.csproj -p:Platform=x64 -- --devtools run` 用于组件预览宿主；常规运行与 UI 检查改用 WinUI DevTools（`winapp run . --devtools on`）。VS 中可选择 `YuumiX (Devtools)` profile（定义于 `Properties/launchSettings.json`）。
+    - **CLI 门禁与调试**（直接使用官方工具，禁止编写临时 `.py` 脚本替代）：
+        - 编译及分析器门禁（日常必跑）：`mur check src/YuumiX.App/YuumiX.App.csproj -- -p:Platform=x64`（`mur` 位于 `~/.workbuddy/skills/reactor/bin/x64/mur.exe`）
+        - 运行时检查/截图工作流（`preview.19` 起上游已移除 `mur devtools`，改用 `winapp` CLI 0.9.0+）：
+          - `winapp run . --devtools on`（带 WinUI DevTools 启动）
+          - `winapp devtools inspect`（检查元素树与源码位置）
+          - `winapp ui screenshot`（截图落盘）
 
 ---
 
@@ -236,7 +236,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 4. **走 `IconData`/`ImageIcon` 的图标用位图 PNG**：`IconResolver` 解析成 `ImageIcon + BitmapImage`；`Image()` 会按 `.svg` 扩展名改用 `SvgImageSource`（静态支持良好，动画/动态支持有限），两条链路不要混用。需要 SVG 图标时先光栅化（如 `Assets/opgg-nav.png`）。
 5. **滚动容器一律用 `ScrollViewer`，禁止 `ScrollView`**：`ScrollView` 把内容放在 `ScrollPresenter` 的独立 Composition Visual 上，靠浮点 `Visual.Offset` 驱动，**绕过 XAML 布局取整** → 内容落在亚像素位置 → DirectWrite 失去像素网格拟合 → **该滚动区内所有文字整体发虚**（笔画变胖、边缘过渡带约翻倍；实测归一化梯度 0.26 vs 0.40）。编译通过、零告警，只在观感上退化（上游同类现象：microsoft-ui-xaml#1579）。
     - 诊断判据：同一窗口内，滚动区**外**的元素（侧边栏图标、裸 `Border` 里的按钮）明显更锐利；与字号、字重、颜色、字体、运行时版本全部无关，改这些只会空转。
-    - 焦点约定：承载表单的 `ScrollViewer` 加 **`.IsTabStop(true)` 修饰符**，**不要** `.Set(sv => sv.IsTabStop = true)`（控件走池回收，Set 写入会在重渲染时丢失，触发 `REACTOR_POOL_001`）。否则点空白会把焦点下发给第一个输入框（microsoft-ui-xaml#597）。
+    - 焦点约定：承载表单的 `ScrollViewer` 加 **`.IsTabStop(true)` 修饰符**，**不要** `.Set(sv => sv.IsTabStop = true)`（控件走池回收，`Set` 写入会被重复执行并触发 `REACTOR_MOD_002`；`REACTOR_POOL_001` 在 `preview.19` 中已合并为 `REACTOR_MOD_002`）。否则点空白会把焦点下发给第一个输入框（microsoft-ui-xaml#597）。
 6. **`NavigationView` 使用 `Auto` 模式配顶部 `TitleBar` 切换按钮，`IsPaneOpen` 初值与跨断点缩放必须由 `NavigationPaneState` + `Loaded` / `DisplayModeChanged` 协同校正**，避免渲染期直接赋初值引发首帧闪烁或窄窗覆层污染持久化偏好（详见 `AppShell.cs` 与 `ShellNavigation.cs` 现有实现）。
 7. **事件订阅走 `OnMountAdd` / `OnUnmountAdd`，委托用 `UseRef` 缓存成同一实例**（`-=` 才能摘得掉）。
    在 `.Set(c => c.Event += h)` 里订阅会随每次重渲染叠加，触发 `REACTOR_EVENT_001`（见 §5.12）。

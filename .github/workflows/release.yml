@@ -122,7 +122,7 @@ jobs:
             'Microsoft.UI.pri',
             'Microsoft.UI.Xaml.Controls.pri',
             'Microsoft.WindowsAppRuntime.pri',
-            'Reactor.pri',
+            'Microsoft.UI.Reactor.pri',
             'Microsoft.ui.xaml.dll',
             'Microsoft.WindowsAppRuntime.dll',
             'Microsoft.WindowsAppRuntime.Bootstrap.dll',
