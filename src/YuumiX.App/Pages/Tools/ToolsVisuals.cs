@@ -76,22 +76,24 @@ internal static class ToolsVisuals
             .IsEnabled(ui.IsLcuConnected && isEnabled)
             .AutomationName(automationName ?? string.Empty);
 
-    // 离线守卫：客户端没开时右侧控件一律禁用（改了也不会生效，只会留下脏配置）。
-    //
-    // IsEnabled 的语义是「设置 Control.IsEnabled」，只对真正的控件有效；
-    // 传进来的若是一组按钮的容器（StackPanel），它没有这个属性，
-    // 这类组合控件必须由调用方逐个按钮再禁一次（见 ClientSection 的重启卡片 / ProfileSection 的在线状态卡片）。
-    public static Element Guard(ToolsUi ui, Element control) =>
-        control is StackElement ? control : control.IsEnabled(ui.IsLcuConnected);
-
-    /// <summary>单行直接操作卡片（委托给原生 SettingsCard，右侧直接展示操作按钮或状态开关）。</summary>
+    /// <summary>
+    /// 单行直接操作卡片（委托给原生 SettingsCard，右侧直接展示操作按钮或状态开关）。
+    /// 离线守卫：直接对 SettingsCard 设置 <c>IsEnabled(ui.IsLcuConnected)</c>，使标题、描述与图标
+    /// 进入与 <see cref="ToolCard"/> 一致的原生 Disabled 灰态，并由 WinUI <c>Control.IsEnabled</c>
+    /// 沿视觉树级联禁用右侧控件，不覆写子控件自身的附加禁用条件（如 pending 态）。
+    /// </summary>
     public static Element ActionCard(
         ToolsUi ui,
         string title,
         string description,
         Element control,
         IconData? headerIcon = null) =>
-        SettingsCardKit.Card(title, description, Guard(ui, control), headerIcon: headerIcon);
+        SettingsCardKit.Card(title, description, control, headerIcon: headerIcon)
+            .IsEnabled(ui.IsLcuConnected);
+
+    /// <summary>离线时统一将展开卡状态色降为 Disabled 灰态，保留原有状态文案不变。</summary>
+    internal static SettingsStatus ResolveCardStatus(SettingsStatus status, bool isLcuConnected) =>
+        isLcuConnected ? status : SettingsStatus.Disabled;
 
     /// <summary>
     /// 可折叠工具卡片（委托给原生 SettingsExpander）：
@@ -185,7 +187,7 @@ internal static class ToolsVisuals
             var expander = (SettingsExpanderElement)SettingsCardKit.Expander(
                 Props.Title,
                 Props.Description,
-                Props.Status,
+                ResolveCardStatus(Props.Status, Props.IsLcuConnected),
                 headerControl: null,
                 innerItems: Props.InnerItems,
                 headerIcon: Props.HeaderIcon,
