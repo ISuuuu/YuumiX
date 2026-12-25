@@ -54,13 +54,13 @@ internal static class CareerLootDialogs
 
         if (totalBlue > loot.BlueEssence)
         {
-            reject(T("career.lootInsufficientBlue", "蓝色精粹不足！升级需要 🔷 {needed}，当前拥有 🔷 {owned}").Replace("{needed}", totalBlue.ToString()).Replace("{owned}", loot.BlueEssence.ToString()));
+            reject(T("career.lootInsufficientBlue", "蓝色精粹不足！升级需要 {needed}，当前拥有 {owned}").Replace("{needed}", totalBlue.ToString()).Replace("{owned}", loot.BlueEssence.ToString()));
             return null;
         }
 
         if (totalOrange > loot.OrangeEssence)
         {
-            reject(T("career.lootInsufficientOrange", "橙色精粹不足！升级需要 🔶 {needed}，当前拥有 🔶 {owned}").Replace("{needed}", totalOrange.ToString()).Replace("{owned}", loot.OrangeEssence.ToString()));
+            reject(T("career.lootInsufficientOrange", "橙色精粹不足！升级需要 {needed}，当前拥有 {owned}").Replace("{needed}", totalOrange.ToString()).Replace("{owned}", loot.OrangeEssence.ToString()));
             return null;
         }
 
@@ -76,11 +76,11 @@ internal static class CareerLootDialogs
         var details = new List<(string, string)> { (T("career.lootItemsToProcess", "待处理战利品种类"), T("career.lootKinds", "{count} 种").Replace("{count}", unowned.Count.ToString())) };
         if (totalBlue > 0)
         {
-            details.Add((T("career.lootBlueCost", "预计消耗蓝色精粹"), $"🔷 {totalBlue}"));
+            details.Add((T("career.lootBlueCost", "预计消耗蓝色精粹"), $"{totalBlue}"));
         }
         if (totalOrange > 0)
         {
-            details.Add((T("career.lootOrangeCost", "预计消耗橙色精粹"), $"🔶 {totalOrange}"));
+            details.Add((T("career.lootOrangeCost", "预计消耗橙色精粹"), $"{totalOrange}"));
         }
         details.Add((T("career.lootOperationDescription", "操作说明"), description));
 
@@ -118,8 +118,8 @@ internal static class CareerLootDialogs
         new (string, string)[]
         {
             (T("career.lootSelectedKinds", "所选碎片种类"), T("career.lootKinds", "{count} 种").Replace("{count}", kinds.ToString())),
-            (T("career.lootBlueReward", "🔷 预计蓝色精粹回报"), $"+ {blue}"),
-            (T("career.lootOrangeReward", "🔶 预计橙色精粹回报"), $"+ {orange}"),
+            (T("career.lootBlueReward", "预计蓝色精粹回报"), $"+ {blue}"),
+            (T("career.lootOrangeReward", "预计橙色精粹回报"), $"+ {orange}"),
         },
         onConfirm);
 

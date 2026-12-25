@@ -297,7 +297,7 @@ public sealed class PixelComboTrigger : Component<PixelComboTriggerProps>
             })
             .HorizontalContentAlignment(HorizontalAlignment.Stretch)
             .Padding(12, 0)
-            .Height(32)
+            .MinHeight(32)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Background(Theme.Ref("ComboBoxBackground"))
             .WithBorder(Theme.Ref("ComboBoxBorderBrush"), 1)
@@ -487,7 +487,7 @@ public sealed class DropDownLayer : Component
             }, state.Labels.Select(label => (Element)Body(label)).ToArray())
             .Set(list =>
             {
-                Microsoft.UI.Xaml.Controls.ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Hidden);
+                Microsoft.UI.Xaml.Controls.ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Auto);
                 Microsoft.UI.Xaml.Controls.ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Hidden);
             })
             .AutomationName("选项")
@@ -525,9 +525,15 @@ public sealed class DropDownLayer : Component
 
         Element list = Border(options.HAlign(HorizontalAlignment.Stretch))
             .Padding(PixelComboBox.ListPadding)
-            .Background(Theme.Ref("SolidBackgroundFillColorBaseBrush"))
-            .WithBorder(Theme.CardStroke, 1)
+            .Background(Theme.Ref("FlyoutPresenterBackground"))
+            .WithBorder(Theme.Ref("SurfaceStrokeColorFlyoutBrush"), 1)
             .CornerRadius(YuumiTheme.OverlayRadius)
+            .Translation(0, 0, 32)
+            .Set(b =>
+            {
+                b.BackgroundSizing = BackgroundSizing.InnerBorderEdge;
+                b.Shadow ??= new ThemeShadow();
+            })
             .Width(state.Width)
             .Height(state.MaxHeight)
             .HAlign(HorizontalAlignment.Left)

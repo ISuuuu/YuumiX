@@ -330,8 +330,7 @@ public sealed class GameInfoPage : Component
             () => service.SetActiveTab("my")
         )
         .AutomationName(allyLabelText)
-        .Background(isMyTab ? Theme.SubtleFill : Theme.Ref("SubtleFillColorTransparentBrush"))
-        .BorderThickness(new Thickness(0))
+        .SelectableTabButton(isMyTab, showBorderWhenSelected: false)
         .CornerRadius(YuumiTheme.SquareRadius)
         .Padding(0)
         .Height(TeamTabHeight)
@@ -342,8 +341,7 @@ public sealed class GameInfoPage : Component
             () => service.SetActiveTab("their")
         )
         .AutomationName(enemyLabelText)
-        .Background(!isMyTab ? Theme.SubtleFill : Theme.Ref("SubtleFillColorTransparentBrush"))
-        .BorderThickness(new Thickness(0))
+        .SelectableTabButton(!isMyTab, showBorderWhenSelected: false)
         .CornerRadius(YuumiTheme.SquareRadius)
         .Padding(0)
         .Height(TeamTabHeight)
@@ -791,8 +789,11 @@ public sealed class GameInfoPage : Component
         {
             return Button(content, onClick)
                 .AutomationName(text)
-                .Background(bgColor)
-                .BorderBrush(borderColor)
+                .TintedSurfaceButton(
+                    bgColor,
+                    borderColor,
+                    YuumiPalette.ScaleAlpha(bgColor, 1.5),
+                    YuumiPalette.ScaleAlpha(bgColor, 2.0))
                 .BorderThickness(new Thickness(1))
                 .CornerRadius(YuumiTheme.PillRadius)
                 .Padding(8, TeamPillPadV)

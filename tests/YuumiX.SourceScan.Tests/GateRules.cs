@@ -23,6 +23,9 @@ internal sealed record GateRule(
     // 都是裸字号字面量（FontSize(x) 变量形态不拦）
     private static readonly Regex FontSizePattern = new("FontSize\\s*(\\(|=)\\s*[0-9]", RegexOptions.Compiled);
 
+    // 防止绕过 BannedSymbols.txt 中 FontWeights 禁令直接构造/设置 FontWeight（AGENTS.md §1.1）
+    private static readonly Regex FontWeightDirectPattern = new("\\bnew\\s+(?:Windows\\.UI\\.Text\\.)?FontWeight\\s*\\(|\\.\\s*FontWeight\\s*\\(", RegexOptions.Compiled);
+
     // 散落的 FontFamily("...") 字符串字面量：字体族字符串只允许定义在 Theming/（如 Icons.FontFamily / Icons.MonoFontFamily），
     // 业务页面与控件一律引用常量，避免漏掉 Segoe MDL2 Assets 回退或误写 CSS 字体名（AGENTS.md §5.14）
     private static readonly Regex BareFluentFontPattern = new("FontFamily\\s*(\\(|=)\\s*\"", RegexOptions.Compiled);
@@ -44,6 +47,13 @@ internal sealed record GateRule(
             CleanupBatch: "无存量，纯拦截",
             ExcludeTheming: false,
             line => FontSizePattern.IsMatch(line)),
+
+        new(
+            "FontWeightDirect",
+            "直接构造或调用 FontWeight：字重一律走排版工厂或 .SemiBold()（AGENTS.md §1.1）",
+            CleanupBatch: "无存量，纯拦截",
+            ExcludeTheming: false,
+            line => FontWeightDirectPattern.IsMatch(line)),
 
         new(
             "SpacingOff4Grid",

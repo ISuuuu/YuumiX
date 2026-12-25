@@ -131,6 +131,9 @@ public sealed class ToastHost : Component
     {
         // 宿主承担 Dismiss 回调，需要队列的具体类型；页面侧仍只依赖 IToastService。
         var queue = (ToastQueue)UseContext(AppHost.ToastContext);
+        var reducedMotion = UseReducedMotion();
+        var highContrast = UseHighContrast();
+        var skipMotion = reducedMotion || highContrast;
         var (items, setItems) = UseState<IReadOnlyList<ToastEntry>>(
             Array.Empty<ToastEntry>(), threadSafe: true);
 
@@ -151,7 +154,7 @@ public sealed class ToastHost : Component
         }
 
         return VStack(8,
-                items.Select(item => RenderBar(item, queue).WithKey(item.Id.ToString()))
+                items.Select(item => RenderBar(item, queue, skipMotion).WithKey(item.Id.ToString()))
                 .ToArray())
             .VAlign(VerticalAlignment.Top)
             .HAlign(HorizontalAlignment.Center)
@@ -164,20 +167,37 @@ public sealed class ToastHost : Component
     /// 仅通过 <see cref="InfoBarSeverity"/> 原生图标区分成败（正常为系统蓝 ⓘ 图标，错误为红色 ! 图标），
     /// 不使用红色背景底色，保持统一与视觉干净。
     /// </summary>
-    private static Element RenderBar(ToastEntry item, ToastQueue queue) =>
-        Border(
-            (InfoBar(null, item.Message) with
+    private static Element RenderBar(ToastEntry item, ToastQueue queue, bool skipMotion)
+    {
+        Element bar = Border(
+                (InfoBar(null, item.Message) with
+                {
+                    Severity = item.Severity == InfoBarSeverity.Error
+                        ? InfoBarSeverity.Error
+                        : InfoBarSeverity.Informational,
+                    IsOpen = true,
+                    // 用户点关闭：InfoBar 内部将 IsOpen 置 false 并触发 Closed，这里回删队列。
+                    OnClosed = () => queue.Dismiss(item.Id),
+                })
+                .Background(Theme.SolidBackground))
+            .Background(Theme.SolidBackground)
+            .CornerRadius(YuumiTheme.OverlayRadius)
+            .WithBorder(Theme.Ref("SurfaceStrokeColorFlyoutBrush"), 1)
+            .Translation(0, 0, 32)
+            .Set(b =>
             {
-                Severity = item.Severity == InfoBarSeverity.Error
-                    ? InfoBarSeverity.Error
-                    : InfoBarSeverity.Informational,
-                IsOpen = true,
-                // 用户点关闭：InfoBar 内部将 IsOpen 置 false 并触发 Closed，这里回删队列。
-                OnClosed = () => queue.Dismiss(item.Id),
+                b.BackgroundSizing = BackgroundSizing.InnerBorderEdge;
+                b.Shadow ??= new Microsoft.UI.Xaml.Media.ThemeShadow();
             })
-            .Background(Theme.SolidBackground))
-        .Background(Theme.SolidBackground)
-        .CornerRadius(YuumiTheme.OverlayRadius)
-        .WithBorder(Theme.CardStroke, 1)
-        .MaxWidth(480);
+            .MaxWidth(480);
+
+        return skipMotion
+            ? bar
+            : bar.Keyframes(
+                "ToastFadeIn",
+                item.Id,
+                kb => kb.At(0f, opacity: 0f)
+                        .At(1f, opacity: 1f)
+                        .Duration(120));
+    }
 }

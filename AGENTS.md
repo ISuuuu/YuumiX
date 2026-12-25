@@ -18,13 +18,14 @@
 > 要么**静默降级**（如 `IconData` 遇到 SVG 直接吞掉、`.Set` 补写受控值被池回收冲掉），
 > 后者更危险：编译零告警，功能不对。
 
-**唯一真源**（版本与 `Directory.Packages.props` 严格一致，勿用其它版本）：
+**常用入口**（与 `Directory.Packages.props` 版本严格一致，勿用其它版本）：
+
+当前环境可直接查同版本用户级副本 `~/.workbuddy/skills/reactor/skills/`（镜像 `~/.agent/skills/reactor/skills/`，`mur.exe` 位于 `~/.workbuddy/skills/reactor/bin/x64/mur.exe`）；若 NuGet 包内携带 `agentkit/plugins/reactor/skills/`，以包内副本为准：
 
 ```
-~/.nuget/packages/microsoft.ui.reactor/0.1.0-preview.19/agentkit/plugins/reactor/skills/
+~/.workbuddy/skills/reactor/skills/
+（包内真源若存在：~/.nuget/packages/microsoft.ui.reactor/0.1.0-preview.19/agentkit/plugins/reactor/skills/）
 ```
-
-> 若当前环境 NuGet 包内未携带 `agentkit/plugins/reactor/skills/`，则改查下方同版本用户级副本 `~/.workbuddy/skills/reactor/skills/reactor.api.txt`（镜像 `~/.agent/skills/reactor/skills/`）。
 
 | 要查什么                                       | 读哪个文件                               |
 | ---------------------------------------------- | ---------------------------------------- |
@@ -76,15 +77,16 @@
 mur check src/YuumiX.App/YuumiX.App.csproj -- -p:Platform=x64                            # Reactor 官方构建+分析器门禁（含 → try: 修正建议）
 dotnet build src/YuumiX.App/YuumiX.App.csproj -p:Platform=x64 --no-incremental           # 全量构建校验，必须 0 警告 0 错误
 dotnet test tests/YuumiX.SourceScan.Tests/YuumiX.SourceScan.Tests.csproj -p:Platform=x64 # 模式级规则必须全绿
+dotnet test tests/YuumiX.App.Tests/YuumiX.App.Tests.csproj -p:Platform=x64               # UI 行为与状态机单元测试必须全绿
 ```
 
-> 以上三条是**主门禁**，已落地为构建期 / 测试期自动拦截：
+> 以上四条是**主门禁**，已落地为构建期 / 测试期自动拦截：
 >
 > - 符号级：`Microsoft.CodeAnalysis.BannedApiAnalyzers` + `src/YuumiX.App/BannedSymbols.txt`
 >   （禁 `ScrollView`、`FontWeights`、`ContentDialog.ShowAsync`、`SyncWinUiAccentResources`），
 >   配合 App 项目 `TreatWarningsAsErrors`，引用即构建失败
 >   （`REACTOR_THEME_001` 是既有 `NoWarn` 例外，新增例外须评审）。
-> - 模式级：`tests/YuumiX.SourceScan.Tests` 扫源码拦截硬编码 8 位 ARGB、字号字面量、非 4 倍数布局间距（1–7px 整数光学微调除外）、
+> - 模式级：`tests/YuumiX.SourceScan.Tests` 扫源码拦截硬编码 8 位 ARGB、字号字面量、直接调用 `.FontWeight(...)` / `new FontWeight(...)`、非 4 倍数布局间距（1–7px 整数光学微调除外）、
 >   裸字形字体名、从文案反推状态；存量白名单见 `GateWhitelist.json`，目前为空。
 > - SignalR 语义门禁：同一测试项目的 `SignalRPayloadTests` 扫描 App/Core 实际调用，核对源生成载荷元数据（§12.7），不使用 UI 存量白名单。
 > - 暂无自动门禁、靠评审把关：空 catch（§10）、`.CornerRadius(数字)` 字面量（§3）。
@@ -126,6 +128,7 @@ grep -rn "ScrollView(" --include=*.cs src/YuumiX.App | wc -l             # 目�
 > 因 `Title`/`Subtitle` **不会**自动设置标题层级：**用作页面/分组标题时必须手写 `.HeadingLevel(AutomationHeadingLevel.Level1/Level2)`**（见 §4、§6）；若仅借用 `Title`/`Subtitle` 渲染统计卡大号数值或大号符号/Emoji，则**禁止**附加 `HeadingLevel`，以免污染读屏软件的标题大纲。
 
 **最小字号 12px**。任何小于 12 的设计意图一律改为 12 + 降低字重/提高对比度解决，不得靠缩字号；承载 12px 文本的微缩徽标/角标容器尺寸必须留足余量（避免把 12px 文本塞入过小的固定宽高容器导致贴边或裁切）。
+**文本缩放与截断省略红线**：文本与按钮/输入类控件优先使用 `MinHeight(32)` 而非固定 `Height(<32)`，避免 Windows「辅助功能 → 文本大小」调大时裁字；**禁止**在 `HStack` 内对文本使用 `TextTrimming`（WinUI `StackPanel` 对主轴给无限宽，省略号永不触发），需要截断省略必须改用 `Grid` + `GridSize.Star()` 列约束宽度。
 **禁止删除/绕过** `docs/internal/docbak/ui-native-fluent-plan.md` §5.1 的映射表自行发明新档位。
 
 ### 1.1 字重：不许手写 `FontWeights.*` 或 `.Bold()`
@@ -144,8 +147,8 @@ grep -rn "ScrollView(" --include=*.cs src/YuumiX.App | wc -l             # 目�
 
 **同级并列文本字重必须统一**：同一行表头、同一组并列标签（如同时含中文列与 `#`/`Tier`/`KDA` 列的表格头）必须使用相同字重，**禁止**因某几列刚好是拉丁字母就单独加 `.SemiBold()` 造成同行粗细割裂。
 
-**禁止**手写 `.FontWeight(Microsoft.UI.Text.FontWeights.*)` 或 `.Bold()`：字重是框架语义层的概念，
-应走工厂或 `.SemiBold()`；手写常量既绕过类型阶，也让「哪些小字该加粗」失去可审的依据。
+**禁止**手写 `.FontWeight(Microsoft.UI.Text.FontWeights.*)`、`new Windows.UI.Text.FontWeight(...)`、`.FontWeight(...)` 或 `.Bold()`：字重是框架语义层的概念，
+应走工厂或 `.SemiBold()`；手写常量或直接构造 `FontWeight` 既绕过类型阶与 `BannedSymbols.txt` 门禁，也让「哪些小字该加粗」失去可审的依据（已由 `SourceScan.Tests` 的 `FontWeightDirect` 规则拦截）。
 
 ### 1.2 文字渲染：浏览器兜不了的底，必须自己守
 
@@ -153,7 +156,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 
 - **禁止向 `Application.Current.Resources` 直接写入字体资源或注入缺字重/缺 CJK 的自定义字体栈**：WinUI 3 的 `Application.Resources` 绑定了 `themeresources.xaml` 的 `Source`，直接写本地键值会抛 `Local values are not allowed` 崩溃；且无 CJK 字形或缺少 600 字重的西文字体（如仅 400/700 的 `Outfit`）会导致同行内西文与回退中文粗细、基线错位。系统默认 Segoe UI Variable + 中文回退已是最优；任何"统一品牌字体"或根容器字体调整先按 §8 反问是否产品决策。
 - **尺寸、偏移、圆角一律整数像素**，禁止小数——亚像素位置会让 DirectWrite 失去像素网格拟合。
-- **禁止对文字做 Scale / Translation 动画**（动画期间文字脱离像素网格，结束时也可能停在半像素上）。
+- **禁止对文字容器手写 `Keyframes`/Composition 的 Scale / Translation 动画**（动画期间文字脱离像素网格，结束时也可能停在半像素上）；页面级原生 `NavigationTransition.Entrance()` 由框架在过渡结束后回归像素网格，具体动效边界见 §5.19。
 - 观感类改动必须用 Reactor devtools 截图对比验证，不要肉眼反复试、更不要靠改字号/字重"救"清晰度。
     - **Devtools 能力已接入（Debug-only）**：`YuumiX.App.csproj` 有 `'$(Configuration)' == 'Debug'` 条件项组，
       含 `Microsoft.UI.Reactor.Devtools` 包引用 + `<RuntimeHostConfigurationOption Include="Reactor.DevtoolsSupport" Value="true" Trim="true" />`。
@@ -178,14 +181,13 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 
 规则：
 
-- **禁止**在 `Pages/**` 新增 `#FF______` 硬编码颜色（图表/品牌位除外，且必须注释来源）。
+- **禁止**在 `Pages/**` 与 `Controls/**` 新增 6 位（`#RRGGBB`）或 8 位（`#AARRGGBB`）硬编码颜色（游戏资产/品牌例外统一收口至 `Theming/`，并注明来源；主操作按钮一律走 `.AccentButton()` 跟随系统强调色；当前 6 位 Hex 存量仅剩 `Pages/Opgg/OpggVisuals.cs` 待迁移）。
 - **禁止**覆盖 `SystemAccentColor*` / `AccentFillColor*` 等系统资源来"统一品牌色"——强调色由系统决定。
 - `YuumiPalette` 只保留业务色派生；结构色字段只减不增。
 - **强调色一律 `Theme.Accent` / `Theme.AccentText`**：旧的 `palette.Accent` 与 `ThemeColor` 配置项已清零，禁止复活；半透明强调底用 `Theme.SubtleFill` 等现成令牌。
 - **禁止带透明度的手写 ARGB 充当结构色**（如 `"#20808080"` 当描边）：高对比度模式下全部失效，还会盖住 Mica；描边一律 `Theme.ControlStroke` / `Theme.CardStroke` / `Theme.DividerStroke`。
 - 深色/浅色/高对比度三态必须同时成立：凡是"浅色下发白""深色下发黑"的写法，一律视为 bug。
-    - **高对比度（HC）当前状态：未专门适配**。全仓 `UseHighContrast()` / `HighContrastAdjustment` 使用数为 0，
-      结构色靠 `Theme.*` 语义令牌，WinUI 会自行解析到系统色，故非"三态全废"，但也没有 HC 专项设计。
+    - **高对比度（HC）当前状态**：全仓已在多处页面/浮层接入 `UseHighContrast()` 用于动效守卫与透明度降级，但 `HighContrastAdjustment` 仍保持默认 `Auto`（未建独立 HC 主题字典），结构色靠 `Theme.*` 语义令牌由 WinUI 自行解析到系统色。
     - **若要补 HC 适配**，官方推荐做法（不是禁用 HC）：`Application.Current.HighContrastAdjustment = ApplicationHighContrastAdjustment.None`。
       其语义是**关闭框架的强制文字色覆盖与不透明背板**（Auto 模式下框架会忽略自定义前景色、
       给文字垫不透明底板、忽略非零 Opacity），让应用自己的 `ThemeResource` 对比主题配色透出来。
@@ -200,7 +202,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 
 ## 3. 圆角与间距：只有两档圆角，4px 网格
 
-- 控件级（按钮、输入框、徽标）：`YuumiTheme.ControlRadius`（4），对应系统资源 `ControlCornerRadius`
+- 控件级（按钮、输入框、徽标）：`YuumiTheme.ControlRadius`（4），对应系统资源 `ControlCornerRadius`；**严禁**将按钮、步进器等输入控件误用为 8px `OverlayRadius`。
 - 容器级（卡片、对话框、浮层）：`YuumiTheme.OverlayRadius`（8），对应系统资源 `OverlayCornerRadius`
 - 头像/等级环等胶囊元素的第三档是 `YuumiTheme.PillRadius`。
 - **禁止**在 `.CornerRadius(...)` 里写数字字面量（当前存量为 0，由此保持）；需要主题资源形态时用 `ThemeResource.CornerRadius("ControlCornerRadius")`。
@@ -225,6 +227,8 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 - **设置/工具类页面骨架与节奏**：采用「固定页头（`Row 0`，`Padding(24, 24, 24, 12)`）+ 满宽独立 `ScrollViewer`（`Row 1`，禁用横向滚动，`Padding(24, 8, 24, 48)`，`.IsTabStop(true)`）」，确保导航切页时页面主标题 `(X, Y)` 坐标对齐；同组 `SettingsCard` 间距 `4px`，分组标题到首卡 `8px`，分组之间 `28px`；一级设置卡配单色 `SettingsCardKit.Glyph(Icons.Xxx)`，二级子卡不配图标。
 - **原生输入控件红线**：除既有历史兼容封装（`PixelComboBox`、`CompactStepperControl`）外，**禁止再手写自绘基础输入控件或卡片壳**，其余下拉、按钮、开关、输入框、对话框一律使用 WinUI 3 / CommunityToolkit 原生控件。
 - **危险/不可逆操作不要手搓红色按钮**：WinUI 没有内置 danger 按钮样式，深色主题 `SystemFillColorCriticalBrush` 是浅粉色、压白字几乎不可读。用普通按钮 + `ContentDialog` 二次确认；确需红色时前景色必须按主题分别取值，禁止写死 hex。
+- **按钮轻量级样式红线**：**禁止**在 `Button` 上直接写本地 `.Background(...)` / `.BorderBrush(...)` 覆写交互态（会吞掉模板的 `PointerOver` / `Pressed` / `Disabled` 视觉状态）。主操作一律走 `.AccentButton()`（禁止写死品牌色主按钮）；次要/卡片/页签/筛选/着色表面按钮一律走 `.SubtleButton()` 或 `Theming/ButtonStyleExtensions.cs`（`GhostButton` / `GhostCriticalButton` / `CardSurfaceButton` / `SelectableTabButton` / `SelectableCardButton` / `TintedSurfaceButton`），完整覆盖四态资源。
+- **浮层质感与原生提示控件红线**：下拉面板、Toast、右下角公告等浮层，统一使用 `FlyoutPresenterBackground` + `SurfaceStrokeColorFlyoutBrush` + `.Translation(0, 0, 32)` + `BackgroundSizing.InnerBorderEdge` + `ThemeShadow`（消除扁平网页感）；页面内联警告/错误/缓存提示条一律使用原生 `InfoBar`（`IsOpen = true, IsClosable = false`），**禁止**手写 `Border + HStack + Warning 图标`。
 
 ---
 
@@ -246,7 +250,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 11. **异步数据走 `UseResource` / `UseMutation`**（详见 `agentkit/plugins/reactor/skills/reactor-async/SKILL.md`）：读数据自带取消、加载/出错状态、缓存与重试；写操作用 `UseMutation`。禁止每页手写 `Task.Run` + 自维护 loading/error（存量约 20 处，主要散在 `ReplayButton`、`SavedPlayersLoaders`、`NoticePopupView`、`SearchEffects` 等；`AppShell` 只有 1 处，`AppHost` 的启动期后台任务不在此列），组件卸载后请求必须自动取消，禁止新增 `async void`。
 12. **禁止在 `.Set()` 里挂事件或补写受控值**：控件走池回收，`Set` 每次重渲染都会重放，`Tag` 守卫不可靠（SearchPage AutoSuggestBox 的教训）。事件挂载用 `OnMountAdd`/`OnUnmountAdd` + `UseRef` 缓存委托（照 `AppShell` 现有做法）；受控值（如 ComboBox 选中项）走工厂参数，若确属 Reactor 缺陷则收成统一辅助方法，不要散在各页 `.Set()` 里补写。
 13. **导航参数走路由对象，禁止全局单例 payload**（曾有 `CareerNavigationPayload` / `SearchNavigationPayload` 这种一边 Set 一边 Consume 的可变单例，有时序问题，现已清除，禁止复活）：`AppRoute` 已是 record 层级（如 `CareerRoute(string? Puuid, ...)`），新增页面参数一律加在对应路由 record 上。
-14. **字形图标与字体族**：图标字体统一使用 `Icons.FontFamily`（即 `"Segoe Fluent Icons, Segoe MDL2 Assets"`，Win10 未内置 Fluent 图标字体，只写前者会渲染成方框）；等宽字体统一使用 `Icons.MonoFontFamily`（`"Cascadia Mono, Consolas"`，禁止 `monospace` 等 CSS 关键字，在 WinUI 中不是合法字体名会被静默丢弃）。字形码与字体族字符串集中在 `Icons` 静态类，业务页面与通用控件禁止散落 `\uE...` 字面量或手写 `.FontFamily("...")` 字符串字面量。
+14. **字形图标、Emoji 与字体族**：图标字体统一使用 `Icons.FontFamily`（即 `"Segoe Fluent Icons, Segoe MDL2 Assets"`，Win10 未内置 Fluent 图标字体，只写前者会渲染成方框）；等宽字体统一使用 `Icons.MonoFontFamily`（`"Cascadia Mono, Consolas"`，禁止 `monospace` 等 CSS 关键字，在 WinUI 中不是合法字体名会被静默丢弃）。字形码与字体族字符串集中在 `Icons` 静态类，业务页面与通用控件禁止散落 `\uE...` 字面量或手写 `.FontFamily("...")` 字符串字面量。**禁止在标题、按钮、下拉选项、徽标中混用彩色 Emoji（如 `📦 🔑 💎 🔵 🔶 🎁 🛡️ 🎨`）充当 UI 图标**，一律使用 `Icons.*` 单色字形或 8px 纯几何语义圆点。
 15. **Hook 依赖不许传新分配的对象**（分析器 `REACTOR_HOOKS_004`）：`UseEffect(fn, (a, b))` 这类元组、数组、lambda 都是每次渲染新分配 → 依赖判定永远不相等 → 效果每帧重跑。要么传标量 key，要么 `UseMemo` 缓存，要么把变量提到字段。存量写法一律用标量（`0` 表示挂载一次）。
 16. **引用类型状态禁止原地修改**（分析器 `REACTOR_HOOKS_010`）：setter 走 `EqualityComparer<T>.Default` 比较，**同一实例比较相等** → 不排重渲染。`setItems(items)` 后再 `items.Add(x)` 等于什么都没做；必须传新值（`setItems([.. items, x])`）。setter 是 `Action<T>` 而非函数式更新，**禁止** `setItems(prev => ...)`。
 17. **主题覆盖：常规元素用 `.RequestedTheme(...)` 修饰符，`ContentDialog` 沿用 `.DialogTheme(...)`（`YuumiTheme.DialogTheme`）或 `.RequestedTheme(...)`**：
@@ -254,10 +258,14 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
     - **`ContentDialogElement` 说明**：`0.1.0-preview.17` 起 `ContentDialog` 默认自动跟随声明处的 `ActualTheme`，且 `.RequestedTheme(...)` 已直接转发至真实弹窗；同时 `.Set(...)`（即 `.DialogTheme(palette.ElementTheme)`）仍在最后执行并生效，既有弹窗调 `.DialogTheme(palette.ElementTheme)` 保持兼容。
 18. **页面缓存必须在 `AppShell` 统一开启，页面负责清理"一次性 UI 状态"**：
     - `NavigationCacheMode` 默认 `Disabled`，语义是「切走即卸载、切回即重建」，组件树连同全部 `UseState` 一起销毁。数据页因此每次切回都要从空态重走一遍取数链路（生涯页表现为每次闪一下「正在读取生涯数据…」）。
-    - 唯一正确做法是 `NavigationHost(...) with { CacheMode = NavigationCacheMode.Enabled, CacheSize = RouteCatalog.All.Count }`（见 `AppShell`），**不要**在页面里另开或关闭；新页面默认自动获得缓存，不需要写任何代码。
+    - 唯一正确做法是 `NavigationHost(...) with { CacheMode = NavigationCacheMode.Enabled, CacheSize = 2 }`（见 `AppShell`，仅保活最近 2 个高频互切页面以控内存），**不要**在页面里另开或关闭；新页面默认自动获得缓存，不需要写任何代码。
     - 代价是组件实例常驻：**弹窗遮罩、确认框、「已复制」这类一次性 UI 状态会随 state 一起复活**。这类页面必须用 `UseNavigationLifecycle(onNavigatedFrom: ...)` 在离开时清空，委托用 `UseRef` 缓存成同一实例（否则每次渲染重注册），闭包要读的页面状态放 action ref（`??=` 只在首渲染创建一次，直接捕获 state 会永远读到初值）。
     - 反过来，若某页需要「每次进入都重置」（如查询页清空上次结果），也要在 `onNavigatedTo` 里显式重置——缓存不会替你做这件事。
     - 数据层缓存（`CareerService` / `MatchService` 的 TTL 与池）与页面缓存是两回事，都要有：页面缓存挡的是"状态清零"，服务缓存挡的是"重复请求"。
+19. **原生页面动画与微交互边界**：
+    - **顶级导航切页**：统一走 `ShellNavigation.ResolvePageTransition` → WinUI 3 原生 `NavigationTransition.Entrance()`（`reducedMotion || highContrast` 开启，或未连接 LCU 且位于共用 `LcuOfflineState` 占位的路由时抑制为 `NavigationTransition.None`）。
+    - **浮层与组件级数据就绪动效**：仅允许 100–150ms 纯透明度淡入（守卫 `reducedMotion || highContrast`），禁止对文字容器手写 `Keyframes`/Composition 的 `Scale` / `Translation` 动画（见 §1.2）。
+    - **禁止非原生弹跳**：不得给 `NavigationViewItem` 等原生控件强加弹簧缩放等自定义按压弹跳反馈。
 
 ---
 
@@ -284,6 +292,7 @@ Vue/网页里字体回退、字重合成、亚像素渲染都由浏览器兜底�
 - 主题模式（浅色/深色/跟随系统）、Mica、战绩卡片配色、死亡数字配色 = **保留**的用户配置。
 - **强调色不再由应用配置**：全局跟随系统 Accent。新增任何"品牌色"需求先反问是否为产品决策，不要默认加配置项。
 - **业务色必须响应运行时主题切换**：`Theme.*` 会自动跟随，`palette.*` 依赖的 `IsDark` 不允许只读启动时的 `Application.Current.RequestedTheme`——"跟随系统"模式下运行中切换系统深浅，必须由根元素监听 `ActualThemeChanged` 写回实际主题并触发调色板重算，否则界面深浅混搭。
+- **多窗口材质与主题闭环**：主窗口使用 `BackdropKind.Mica`，次级/工具窗口使用 `BackdropKind.MicaAlt`，且全部**动态跟随 `palette.MicaEnabled`**（禁止写死 `BackdropKind.Mica`）。任何独立窗口根组件必须完整实现主题三件套：订阅 `ThemeState` + 根元素 `.RequestedTheme(...)` + 监听 `ActualThemeChanged`（委托用 `UseRef` 缓存并在 `OnUnmountAdd` 配对解绑）。
 - 配置统一存放在数据目录的 `config.json`（路径见 `YuumiX.Core/Runtime/RuntimePaths.cs`，即 `%APPDATA%/YuumiX`，与旧版 Yuumi 的 `%APPDATA%/Yuumi` 相互独立；首次启动若自己目录还没有配置，会从旧目录一次性复制配置与用户数据——config.json、saved_players.db、search_history.json，旧目录只读不写，见 `LegacyDataMigrator`）。
   新增配置项必须改 `AppConfig`（`YuumiX.Core/Persistence/AppConfig.cs`），且**不得丢弃未知键**（`JsonExtensionData`），否则会破坏与旧版的配置互通；敏感值不得写入仓库内任何文件。
 

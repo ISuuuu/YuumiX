@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Reactor.Navigation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using YuumiX.App.Composition;
@@ -141,6 +142,31 @@ internal static class ShellNavigation
 
     /// <summary>进入 Expanded（内联常驻）模式的最小窗口宽度（DIP，WinUI 3 原生默认值）。</summary>
     internal const double ExpandedModeThresholdWidth = 1008d;
+
+    /// <summary>解析顶级导航切页过渡动画。</summary>
+    internal static NavigationTransition ResolvePageTransition(
+        AppRoute currentRoute,
+        bool isClientConnected,
+        bool reducedMotion,
+        bool highContrast)
+    {
+        if (reducedMotion || highContrast)
+        {
+            return NavigationTransition.None;
+        }
+
+        // LCU 未连接时，主页/生涯/战绩查询/对局信息共用同一张 LcuOfflineState 居中占位，
+        // 抑制过渡避免占位闪烁；而设置/工具箱/路人集/公告为真实页面，照常播放原生入场动效。
+        if (!isClientConnected && currentRoute is AppRoute.HomeRoute
+            or AppRoute.CareerRoute
+            or AppRoute.SearchRoute
+            or AppRoute.GameInfoRoute)
+        {
+            return NavigationTransition.None;
+        }
+
+        return NavigationTransition.Entrance();
+    }
     /// <summary>构造主导航区菜单项，按隐藏菜单配置过滤并应用当前语言标签。</summary>
     internal static NavigationViewItemData[] BuildPrimaryMenuItems(
         I18nService i18n,

@@ -70,7 +70,7 @@ public static class AramDataWindowHost
                 ManualPosition = (posX, posY),
                 TitleBarHeight = WindowTitleBarHeight.Tall,
                 IsMaximizable = false,
-                Backdrop = BackdropChoice.Of(BackdropKind.Mica),
+                Backdrop = BackdropChoice.Of(AppHost.Theme.Current.MicaEnabled ? BackdropKind.MicaAlt : BackdropKind.None),
                 Icon = File.Exists(AppAssets.AppIconPath) ? WindowIcon.FromPath(AppAssets.AppIconPath) : null,
             };
 
@@ -174,7 +174,7 @@ public static class AramDataWindowHost
                 TitleBarHeight = WindowTitleBarHeight.Tall,
                 IsMaximizable = false,
                 ActivateOnOpen = false,
-                Backdrop = BackdropChoice.Of(BackdropKind.Mica),
+                Backdrop = BackdropChoice.Of(AppHost.Theme.Current.MicaEnabled ? BackdropKind.MicaAlt : BackdropKind.None),
                 Icon = File.Exists(AppAssets.AppIconPath) ? WindowIcon.FromPath(AppAssets.AppIconPath) : null,
             };
 
@@ -350,6 +350,27 @@ internal sealed class AramDataWindowRoot(int? initialChampionId = null) : Compon
             nonClient.SetRegionRects(NonClientRegionKind.Passthrough, [rect]);
         }
 
+        var themeChangedHandler = UseRef<TypedEventHandler<FrameworkElement, object>?>(null);
+        themeChangedHandler.Current ??= (sender, _) => AppHost.Theme.UpdateActualTheme(sender.ActualTheme);
+
+        var pinLoadedHandler = UseRef<RoutedEventHandler?>(null);
+        pinLoadedHandler.Current ??= (sender, _) =>
+        {
+            if (sender is FrameworkElement fe)
+            {
+                SyncPinPassthrough(fe);
+            }
+        };
+
+        var pinSizeChangedHandler = UseRef<SizeChangedEventHandler?>(null);
+        pinSizeChangedHandler.Current ??= (sender, _) =>
+        {
+            if (sender is FrameworkElement fe)
+            {
+                SyncPinPassthrough(fe);
+            }
+        };
+
         var pinButton = Button(
                 Caption(isPinned ? Icons.Pinned : Icons.Pin)
                     .FontFamily(Icons.FontFamily)
@@ -371,8 +392,16 @@ internal sealed class AramDataWindowRoot(int? initialChampionId = null) : Compon
             {
                 if (el is FrameworkElement fe)
                 {
-                    fe.Loaded += (_, _) => SyncPinPassthrough(fe);
-                    fe.SizeChanged += (_, _) => SyncPinPassthrough(fe);
+                    fe.Loaded += pinLoadedHandler.Current!;
+                    fe.SizeChanged += pinSizeChangedHandler.Current!;
+                }
+            })
+            .OnUnmountAdd(el =>
+            {
+                if (el is FrameworkElement fe)
+                {
+                    fe.Loaded -= pinLoadedHandler.Current!;
+                    fe.SizeChanged -= pinSizeChangedHandler.Current!;
                 }
             })
             .WithToolTip(TextBlock(isPinned ? "取消窗口置顶" : "窗口置顶"))
@@ -394,8 +423,17 @@ internal sealed class AramDataWindowRoot(int? initialChampionId = null) : Compon
                     Component<AramDataPage, AramDataPageProps>(new AramDataPageProps(initialChampionId)).Grid(row: 1),
                     Component<DropDownLayer>().Grid(row: 1),
                 ])
+            .Backdrop(palette.MicaEnabled ? BackdropKind.MicaAlt : BackdropKind.None)
             .RequestedTheme(palette.ElementTheme)
             .Provide(AppHost.Context, AppHost.Services)
-            .Provide(AppHost.ThemeContext, AppHost.Theme);
+            .Provide(AppHost.ThemeContext, AppHost.Theme)
+            .OnMountAdd(element =>
+            {
+                var fe = (FrameworkElement)element;
+                fe.ActualThemeChanged += themeChangedHandler.Current!;
+                AppHost.Theme.UpdateActualTheme(fe.ActualTheme);
+            })
+            .OnUnmountAdd(element =>
+                ((FrameworkElement)element).ActualThemeChanged -= themeChangedHandler.Current!);
     }
 }

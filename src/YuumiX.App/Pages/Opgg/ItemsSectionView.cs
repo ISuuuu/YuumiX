@@ -1,10 +1,10 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Controls;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Opgg.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Opgg;
 
@@ -65,13 +65,13 @@ public sealed class ItemsSectionView : Component<ItemsSectionProps>
             ? (i18n?.T("opgg.items.applying", "正在应用出装...") ?? "正在应用出装...")
             : (i18n?.T("opgg.items.applyBtn", "一键应用出装到游戏推荐页") ?? "一键应用出装到游戏推荐页");
 
-        // 与符文区的「设为当前符文页」按钮同款观感：实心绿底白字，并正确配置悬停资源。
+        // 与符文区的「设为当前符文页」按钮同款观感：跟随系统强调色的原生 Accent 按钮。
         return Button(
             BodyStrong(btnText),
             Props.OnApplyItemSet)
             .IsEnabled(!Props.IsApplying)
-            .OpggGreenButton()
-            .Height(36)
+            .AccentButton()
+            .MinHeight(36)
             .HAlign(HorizontalAlignment.Stretch)
             .AutomationName("一键应用出装按钮");
     }

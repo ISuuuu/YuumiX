@@ -27,6 +27,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
         if (Props.Runes.Count == 0) return Empty();
 
         var (selectedIdx, setSelectedIdx) = UseState(0);
+        var highContrast = UseHighContrast();
         if (selectedIdx >= Props.Runes.Count)
         {
             selectedIdx = 0;
@@ -47,7 +48,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
                 [GridSize.Auto],
                 [
                     // 左侧：三列符文树
-                    RenderRuneTree(primaryStyle, secondaryStyle, activeRune).Grid(0, 0),
+                    RenderRuneTree(primaryStyle, secondaryStyle, activeRune, highContrast).Grid(0, 0),
 
                     // 右侧：预设切换与一键应用
                     RenderPresetsPane(activeRune, selectedIdx, setSelectedIdx).Grid(0, 1)
@@ -61,7 +62,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
         .WithBorder(Theme.CardStroke, 1);
     }
 
-    private Element RenderRuneTree(PerkStyle primaryStyle, PerkStyle secondaryStyle, OpggRunePreset activeRune)
+    private Element RenderRuneTree(PerkStyle primaryStyle, PerkStyle secondaryStyle, OpggRunePreset activeRune, bool highContrast)
     {
         return Grid(
             [GridSize.Star(), GridSize.Star(), GridSize.Star()],
@@ -81,7 +82,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
                         primaryStyle.Slots.Take(4).Select((slot, sIdx) =>
                             HStack(6,
                                 slot.Perks.Select(perkId =>
-                                    RenderPerkItem(perkId, activeRune.PrimaryRuneIds.Contains(perkId), isKeystone: sIdx == 0, isShard: false)
+                                    RenderPerkItem(perkId, activeRune.PrimaryRuneIds.Contains(perkId), isKeystone: sIdx == 0, isShard: false, highContrast)
                                         .WithKey($"perk-{perkId}")
                                 ).ToArray()
                             ).HAlign(HorizontalAlignment.Center).WithKey($"prim-slot-{sIdx}")
@@ -103,7 +104,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
                         secondaryStyle.Slots.Skip(1).Take(3).Select((slot, sIdx) =>
                             HStack(6,
                                 slot.Perks.Select(perkId =>
-                                    RenderPerkItem(perkId, activeRune.SecondaryRuneIds.Contains(perkId), isKeystone: false, isShard: false)
+                                    RenderPerkItem(perkId, activeRune.SecondaryRuneIds.Contains(perkId), isKeystone: false, isShard: false, highContrast)
                                         .WithKey($"perk-{perkId}")
                                 ).ToArray()
                             ).HAlign(HorizontalAlignment.Center).WithKey($"sec-slot-{sIdx}")
@@ -122,7 +123,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
                         primaryStyle.Slots.Skip(4).Take(3).Select((slot, sIdx) =>
                             HStack(6,
                                 slot.Perks.Select(perkId =>
-                                    RenderPerkItem(perkId, activeRune.StatModIds.Contains(perkId), isKeystone: false, isShard: true)
+                                    RenderPerkItem(perkId, activeRune.StatModIds.Contains(perkId), isKeystone: false, isShard: true, highContrast)
                                         .WithKey($"perk-{perkId}")
                                 ).ToArray()
                             ).HAlign(HorizontalAlignment.Center).WithKey($"shard-slot-{sIdx}")
@@ -135,7 +136,7 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
         );
     }
 
-    private Element RenderPerkItem(int perkId, bool isActive, bool isKeystone, bool isShard)
+    private Element RenderPerkItem(int perkId, bool isActive, bool isKeystone, bool isShard, bool highContrast)
     {
         double size = isKeystone ? 38 : (isShard ? 20 : 28);
         double iconSize = isKeystone ? 34 : (isShard ? 18 : 24);
@@ -164,10 +165,9 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
         {
             item = item
                 .Background(Theme.SubtleFill)
-                .WithBorder(Theme.Accent, isShard ? 1 : 2)
-                .Opacity(1.0);
+                .WithBorder(Theme.Accent, isShard ? 1 : 2);
         }
-        else
+        else if (!highContrast)
         {
             item = item.Opacity(isShard ? 0.3 : 0.35);
         }
@@ -213,8 +213,8 @@ public sealed class RunesSectionView : Component<RunesSectionProps>
                 Button(
                     Caption(applyBtnText),
                     () => Props.OnApplyRune(activeRune))
-                    .OpggGreenButton()
-                    .Height(32)
+                    .AccentButton()
+                    .MinHeight(32)
                     .HAlign(HorizontalAlignment.Stretch)
                     .AutomationName("一键应用符文页按钮")
             )

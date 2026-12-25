@@ -65,8 +65,8 @@ public static class CompactStepperControl
             )
         )
         .Width(110)
-        .Height(30)
-        .CornerRadius(YuumiTheme.OverlayRadius)
+        .MinHeight(32)
+        .CornerRadius(YuumiTheme.ControlRadius)
         .Background(Theme.SubtleFill)
         .WithBorder(Theme.ControlStroke, 1);
     }
@@ -117,8 +117,8 @@ public static class CompactStepperControl
             )
         )
         .Width(110)
-        .Height(30)
-        .CornerRadius(YuumiTheme.OverlayRadius)
+        .MinHeight(32)
+        .CornerRadius(YuumiTheme.ControlRadius)
         .Background(Theme.SubtleFill)
         .WithBorder(Theme.ControlStroke, 1);
     }

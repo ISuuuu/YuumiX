@@ -255,9 +255,7 @@ public sealed class HomePage : Component
         return Grid(
             [GridSize.Star()],
             [GridSize.Auto, GridSize.Star()],
-            pageHeader,
-            scrollContent,
-            cornerLogo
+            highContrast ? [pageHeader, scrollContent] : [pageHeader, scrollContent, cornerLogo]
         );
     }
 
@@ -611,13 +609,7 @@ public sealed class HomePage : Component
             onClick
         )
         .Padding(16, 12)
-        .Background(Theme.CardBackground)
-        .WithBorder(Theme.CardStroke, 1)
-        .Resources(static resources => resources
-            .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
-            .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
-            .Set("ButtonBorderBrushPointerOver", Theme.ControlStroke)
-            .Set("ButtonBorderBrushPressed", Theme.ControlStroke))
+        .CardSurfaceButton()
         .HAlign(HorizontalAlignment.Stretch)
         .HorizontalContentAlignment(HorizontalAlignment.Stretch)
         .CornerRadius(YuumiTheme.OverlayRadius)

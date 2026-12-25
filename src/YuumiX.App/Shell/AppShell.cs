@@ -261,11 +261,11 @@ public sealed class AppShell : Component
             return static () => { };
         }, RouteCatalog.KeyFor(nav.CurrentRoute));
 
-        // 已连接、开启动效且非高对比度时启用 120ms 纯淡入交叉过渡；
-        // LCU 未连接时共用离线占位，禁用过渡避免闪烁。
-        var pageTransition = isClientConnected && !reducedMotion && !highContrast
-            ? NavigationTransition.Fade(TimeSpan.FromMilliseconds(120))
-            : NavigationTransition.None;
+        var pageTransition = ShellNavigation.ResolvePageTransition(
+            nav.CurrentRoute,
+            isClientConnected,
+            reducedMotion,
+            highContrast);
 
         var pageHost = NavigationHost(nav, ShellNavigation.BuildPage) with
         {
@@ -319,9 +319,7 @@ public sealed class AppShell : Component
             OnSelectedTagChanged = tag => ShellNavigation.HandleSelectedTagChanged(tag, nav.CurrentRoute, route => nav.Navigate(route)),
         };
 
-        // 菜单项高度对齐旧版 nav-item 的 42px（38 + 上下各 2 margin）。
         navigationView = navigationView
-            .Resources(builder => builder.Set("NavigationViewItemOnLeftMinHeight", 38d))
             // 「有新版本」无障碍/悬停提示：Set 在每次更新时重放，菜单重建后也能重新挂上。
             .Set(view => ShellUpdateBadge.ApplyUpdateHint(view, updateAvailable, updateNotice.Version))
             .DisplayModeChanged(mode =>
@@ -333,13 +331,11 @@ public sealed class AppShell : Component
                 var view = (NavigationView)element;
                 navViewRef.Current = view;
                 view.Loaded += paneLoadedHandler.Current!;
-                NavIconPressFeedback.Attach(view, shellLogger);
             })
             .OnUnmountAdd(element =>
             {
                 var view = (NavigationView)element;
                 view.Loaded -= paneLoadedHandler.Current!;
-                NavIconPressFeedback.Detach(view);
                 navViewRef.Current = null;
             });
 

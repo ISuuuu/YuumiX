@@ -26,7 +26,7 @@ internal static class ChampionMasteryView
 
     private static readonly string[] ChestOptions =
     [
-        "全部宝箱状态", "可获取宝箱 📦", "已获取宝箱 🎁"
+        "全部宝箱状态", "可获取宝箱", "已获取宝箱"
     ];
 
     private static readonly string[] LevelOptions =
@@ -430,9 +430,12 @@ internal static class ChampionMasteryView
                 .Background(CareerVisuals.WithAlpha(CareerVisuals.GoldColor, 0x1F)));
         }
 
-        Element chestBtn = Border(HStack(3,
-                Caption("可获宝箱").Foreground(Theme.Accent),
-                Caption("📦")))
+        Element chestBtn = Border(HStack(4,
+                Caption("可获宝箱").Foreground(Theme.Accent).VAlign(VerticalAlignment.Center),
+                Caption(Icons.Package)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.Accent)
+                    .VAlign(VerticalAlignment.Center)))
             .Padding(4, 2)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Background(Theme.SubtleFill)

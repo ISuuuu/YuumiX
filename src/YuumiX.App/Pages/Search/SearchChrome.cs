@@ -319,7 +319,14 @@ internal sealed class SearchHistoryChip : Component<SearchHistoryChipProps>
                 .TextTrimming(TextTrimming.CharacterEllipsis)
         ).VAlign(VerticalAlignment.Center);
 
-        Element textContent = HStack(8, avatar, middle)
+        Element textContent = (Grid(
+            [GridSize.Auto, GridSize.Star()],
+            [GridSize.Auto],
+            [
+                avatar.VAlign(VerticalAlignment.Center).Grid(row: 0, column: 0),
+                middle.Grid(row: 0, column: 1),
+            ]) with
+        { ColumnSpacing = 8 })
             .VAlign(VerticalAlignment.Center);
 
         // 如果支持删除，右侧预留 32px 给悬浮时出现的删除按钮，避免 hover 时文字发生位移抖动
@@ -331,13 +338,7 @@ internal sealed class SearchHistoryChip : Component<SearchHistoryChipProps>
             .VerticalContentAlignment(VerticalAlignment.Center)
             .Padding(8, 8, rightPadding, 8)
             .CornerRadius(YuumiTheme.OverlayRadius)
-            .Background(Theme.CardBackground)
-            .WithBorder(Theme.CardStroke, 1)
-            .Resources(static resources => resources
-                .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
-                .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
-                .Set("ButtonBorderBrushPointerOver", Theme.ControlStroke)
-                .Set("ButtonBorderBrushPressed", Theme.ControlStroke))
+            .CardSurfaceButton()
             .HAlign(HorizontalAlignment.Stretch)
             .VAlign(VerticalAlignment.Stretch);
 

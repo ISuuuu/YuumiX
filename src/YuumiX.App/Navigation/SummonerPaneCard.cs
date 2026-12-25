@@ -105,7 +105,15 @@ public sealed class SummonerPaneCard : Component<SummonerPaneCardProps>
         // hover 反馈：展开态改卡片底色/描边；收起态只在头像背后铺圆形光晕
         // （旧版同款处理——图标栏里给整张卡片画方框会显得像多画了个方块）。
         Element card = Props.IsPaneOpen
-            ? Border(HStack(12, avatarWrap, text))
+            ? Border(
+                (Grid(
+                    [GridSize.Auto, GridSize.Star()],
+                    [GridSize.Auto],
+                    [
+                        avatarWrap.VAlign(VerticalAlignment.Center).Grid(row: 0, column: 0),
+                        text.VAlign(VerticalAlignment.Center).Grid(row: 0, column: 1),
+                    ]) with
+                { ColumnSpacing = 12 }))
                 .Width(Math.Max(0, Props.PaneWidth - 8))
                 .Height(CardHeight)
                 .Margin(new Thickness(4, 0, 4, 4))

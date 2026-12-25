@@ -301,9 +301,7 @@ public sealed class ColorPickerTabGroup : Component<ColorPickerTabGroupProps>
                 .Padding(new Thickness(12, 8, 12, 8))
                 .AutomationName(item.Label);
 
-            tabButtons[i] = isSelected
-                ? button.Background(Theme.SubtleFill).WithBorder(Theme.Accent, 1)
-                : button;
+            tabButtons[i] = button.SelectableCardButton(isSelected, accentBorder: true, subtleWhenUnselected: true);
         }
 
         var picker = ColorPicker(

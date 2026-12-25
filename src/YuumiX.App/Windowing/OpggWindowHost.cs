@@ -60,7 +60,7 @@ public static class OpggWindowHost
                 MinHeight = 500,
                 StartPosition = startPos,
                 ManualPosition = startPos == WindowStartPosition.Manual ? (posX, posY) : null,
-                Backdrop = BackdropChoice.Of(BackdropKind.Mica),
+                Backdrop = BackdropChoice.Of(AppHost.Theme.Current.MicaEnabled ? BackdropKind.MicaAlt : BackdropKind.None),
                 Icon = File.Exists(AppAssets.AppIconPath) ? WindowIcon.FromPath(AppAssets.AppIconPath) : null,
             };
 
@@ -196,6 +196,7 @@ internal sealed class OpggWindowRoot(int? initialChampionId) : Component
                     Component<ToastHost>(),
                     Component<DropDownLayer>(),
                 ])
+            .Backdrop(palette.MicaEnabled ? BackdropKind.MicaAlt : BackdropKind.None)
             .RequestedTheme(palette.ElementTheme)
             .Provide(AppHost.Context, AppHost.Services)
             .Provide(AppHost.ThemeContext, AppHost.Theme)

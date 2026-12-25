@@ -199,4 +199,15 @@ public static class Icons
 
     /// <summary>盾牌：自动禁用英雄。</summary>
     public const string Shield = "\uEA18";
+
+    // —— 战利品与熟练度 ——
+
+    /// <summary>包裹/宝箱：战利品材料与英雄宝箱。</summary>
+    public const string Package = "\uE7B8";
+
+    /// <summary>钥匙：战利品钥匙。</summary>
+    public const string Key = "\uE8D7";
+
+    /// <summary>收藏库：碎片库存管理。</summary>
+    public const string Library = "\uE8F1";
 }

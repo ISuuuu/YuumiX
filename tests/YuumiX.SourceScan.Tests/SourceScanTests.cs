@@ -36,6 +36,9 @@ public sealed class SourceScanTests
     public void FontSizeLiteral_NoViolationsOutsideWhitelist() => AssertRuleConformance("FontSizeLiteral");
 
     [Fact]
+    public void FontWeightDirect_NoViolationsOutsideWhitelist() => AssertRuleConformance("FontWeightDirect");
+
+    [Fact]
     public void Spacing_AllConformOrWhitelisted() => AssertRuleConformance("SpacingOff4Grid");
 
     [Fact]
@@ -122,6 +125,9 @@ public sealed class SourceScanTests
     [InlineData("FontSizeLiteral", "TextBlock(\"x\").FontSize(13)", true)]
     [InlineData("FontSizeLiteral", "TextBlock(\"x\") with { FontSize = 13 }", true)]
     [InlineData("FontSizeLiteral", "Caption(\"x\").ApplyStyle(\"CaptionTextBlockStyle\")", false)]
+    [InlineData("FontWeightDirect", "var w = new Windows.UI.Text.FontWeight(400);", true)]
+    [InlineData("FontWeightDirect", "button.FontWeight(normalWeight)", true)]
+    [InlineData("FontWeightDirect", "Caption(\"12%\").SemiBold()", false)]
     [InlineData("SpacingOff4Grid", ".Margin(0, 10, 0, 0)", true)]
     [InlineData("SpacingOff4Grid", ".Padding(3, 0.5)", true)]
     [InlineData("SpacingOff4Grid", ".Margin(0, 0, isTenCol ? 4 : 9, 0)", true)]

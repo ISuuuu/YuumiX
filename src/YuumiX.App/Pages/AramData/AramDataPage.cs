@@ -309,7 +309,7 @@ public sealed class AramDataPage : Component<AramDataPageProps>
                 [
                     VStack(4,
                         HStack(8,
-                            BodyLarge("海克斯英雄榜").SemiBold().HeadingLevel(AutomationHeadingLevel.Level1),
+                            Subtitle("海克斯英雄榜").HeadingLevel(AutomationHeadingLevel.Level1),
                             ui.Dataset != null
                                 ? Border(Caption($"v{ui.Dataset.GamePatch ?? ui.Dataset.DataVersion}").Foreground(Theme.AccentText))
                                     .Padding(8, 2)
@@ -448,9 +448,17 @@ public sealed class AramDataPage : Component<AramDataPageProps>
                 ])
                 .HAlign(HorizontalAlignment.Stretch);
 
+            var isEvenRow = idx % 2 == 0;
             return (Element)Button(rowContent, () => onChampionClicked(c.Id))
-                .GhostButton()
-                .Background(idx % 2 == 0 ? Theme.SubtleFill : Theme.Ref("SubtleFillColorTransparentBrush"))
+                .Resources(resources => resources
+                    .Set("ButtonBackground", isEvenRow ? Theme.SubtleFill : Theme.Ref("SubtleFillColorTransparentBrush"))
+                    .Set("ButtonBackgroundPointerOver", Theme.Ref("SubtleFillColorSecondaryBrush"))
+                    .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+                    .Set("ButtonBackgroundDisabled", Theme.Ref("SubtleFillColorTransparentBrush"))
+                    .Set("ButtonBorderBrush", Theme.Ref("SubtleFillColorTransparentBrush"))
+                    .Set("ButtonBorderBrushPointerOver", Theme.Ref("SubtleFillColorTransparentBrush"))
+                    .Set("ButtonBorderBrushPressed", Theme.Ref("SubtleFillColorTransparentBrush"))
+                    .Set("ButtonBorderBrushDisabled", Theme.Ref("SubtleFillColorTransparentBrush")))
                 .HorizontalContentAlignment(HorizontalAlignment.Stretch)
                 .HAlign(HorizontalAlignment.Stretch)
                 .Padding(12, 8)
@@ -688,8 +696,7 @@ public sealed class AramDataPage : Component<AramDataPageProps>
                     .Foreground(isActive ? Theme.AccentText : Theme.SecondaryText)
                     .HAlign(HorizontalAlignment.Center),
                 onClick)
-            .Background(isActive ? Theme.CardBackground : Theme.Ref("SubtleFillColorTransparentBrush"))
-            .WithBorder(isActive ? Theme.CardStroke : Theme.Ref("SubtleFillColorTransparentBrush"), 1)
+            .SelectableCardButton(isActive, accentBorder: false, subtleWhenUnselected: false)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Padding(12, 8)
             .AutomationName(label)
@@ -939,8 +946,7 @@ public sealed class AramDataPage : Component<AramDataPageProps>
                         .Foreground(isActive ? Theme.AccentText : Theme.SecondaryText)
                         .HAlign(HorizontalAlignment.Center)),
                 onClick)
-            .Background(isActive ? Theme.CardBackground : Theme.SubtleFill)
-            .WithBorder(isActive ? Theme.AccentText : Theme.CardStroke, 1)
+            .SelectableCardButton(isActive, accentBorder: true, subtleWhenUnselected: true)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Padding(8, 8)
             .AutomationName($"{topText} {bottomText}")
@@ -952,8 +958,7 @@ public sealed class AramDataPage : Component<AramDataPageProps>
                     .Foreground(isActive ? Theme.AccentText : Theme.SecondaryText)
                     .HAlign(HorizontalAlignment.Center),
                 onClick)
-            .Background(isActive ? Theme.CardBackground : Theme.SubtleFill)
-            .WithBorder(isActive ? Theme.AccentText : Theme.CardStroke, 1)
+            .SelectableCardButton(isActive, accentBorder: true, subtleWhenUnselected: true)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Padding(8, 4)
             .AutomationName($"筛选海克斯：{label}")

@@ -155,19 +155,12 @@ public sealed class NoticePage : Component
         var blocks = new List<Element>();
         if (view.FromCache)
         {
-            blocks.Add(Border(
-                    HStack(
-                        8,
-                        Caption(Icons.Warning)
-                            .FontFamily(Icons.FontFamily)
-                            .Foreground(Theme.Ref("SystemFillColorCautionBrush"))
-                            .VAlign(VerticalAlignment.Center),
-                        Caption("网络获取失败，当前显示上次缓存的公告内容")
-                            .Foreground(Theme.SecondaryText)
-                            .VAlign(VerticalAlignment.Center)))
-                .Padding(12, 8)
-                .CornerRadius(YuumiTheme.OverlayRadius)
-                .Background(Theme.Ref("SubtleFillColorSecondaryBrush")));
+            blocks.Add(InfoBar(null, "网络获取失败，当前显示上次缓存的公告内容") with
+            {
+                Severity = InfoBarSeverity.Warning,
+                IsOpen = true,
+                IsClosable = false,
+            });
         }
 
         var card = Border(

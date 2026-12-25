@@ -3,9 +3,9 @@ using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using YuumiX.App.Theming;
 using static Microsoft.UI.Reactor.Factories;
 using XamlScrollViewer = Microsoft.UI.Xaml.Controls.ScrollViewer;
-using YuumiX.App.Theming;
 
 namespace YuumiX.App.Controls;
 
@@ -192,22 +192,31 @@ internal static class SuggestionDropdown
         string namePart = hashIdx >= 0 ? item[..hashIdx] : item;
         string tagPart = hashIdx >= 0 ? item[hashIdx..] : string.Empty;
 
-        Element textContent = HStack(4,
-            Caption(namePart)
-                .Foreground(Theme.PrimaryText)
-                .TextTrimming(TextTrimming.CharacterEllipsis),
-            !string.IsNullOrEmpty(tagPart)
-                ? Caption(tagPart)
-                    .Foreground(Theme.SecondaryText)
+        Element textContent = (Grid(
+            [GridSize.Star(), GridSize.Auto],
+            [GridSize.Auto],
+            [
+                Caption(namePart)
+                    .Foreground(Theme.PrimaryText)
                     .TextTrimming(TextTrimming.CharacterEllipsis)
-                : Empty())
-        .VAlign(VerticalAlignment.Center);
+                    .VAlign(VerticalAlignment.Center)
+                    .Grid(row: 0, column: 0),
+                !string.IsNullOrEmpty(tagPart)
+                    ? Caption(tagPart)
+                        .Foreground(Theme.SecondaryText)
+                        .TextTrimming(TextTrimming.CharacterEllipsis)
+                        .VAlign(VerticalAlignment.Center)
+                        .Grid(row: 0, column: 1)
+                    : Empty().Grid(row: 0, column: 1),
+            ]) with
+        { ColumnSpacing = 4 })
+            .VAlign(VerticalAlignment.Center);
 
         Element selectButton = Button(textContent, () => onSelect(item))
             .ApplyStyle("SubtleButtonStyle")
             .HorizontalContentAlignment(HorizontalAlignment.Left)
             .Padding(8, 0)
-            .Height(32)
+            .MinHeight(32)
             .HAlign(HorizontalAlignment.Stretch)
             .AutomationName($"搜索 {item}")
             .ToolTip(item);
@@ -234,7 +243,7 @@ internal static class SuggestionDropdown
                 ]))
             .Background(Theme.SubtleFill)
             .CornerRadius(YuumiTheme.ControlRadius)
-            .Height(32);
+            .MinHeight(32);
     }
 
     private static Element RenderCustomSection(SuggestionSection section)

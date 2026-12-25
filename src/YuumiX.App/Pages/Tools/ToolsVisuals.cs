@@ -217,22 +217,14 @@ internal static class ToolsVisuals
     /// 12~14px 中文几乎不可读；禁用提示由本横幅承担，卡片保持正常对比度。
     /// </summary>
     public static Element OfflineBanner() =>
-        Border(
-            HStack(8,
-                Body(Icons.Warning)
-                    .FontFamily(Icons.FontFamily)
-                    .Foreground(Theme.Ref("SystemFillColorCriticalBrush"))
-                    .VAlign(VerticalAlignment.Center),
-                Caption("LCU 客户端未连接，本页所有开关与操作已停用，配置不可修改；启动并登录英雄联盟后自动恢复。")
-                    .Foreground(Theme.Ref("SystemFillColorCriticalBrush"))
-                    .VAlign(VerticalAlignment.Center)
-            )
-        )
-        .Background(Theme.Ref("CardBackgroundFillColorDefaultBrush"))
-        .BorderBrush(Theme.Ref("SystemFillColorCriticalBrush"))
-        .BorderThickness(1)
-        .CornerRadius(YuumiTheme.OverlayRadius)
-        .Padding(12, 8)
+        (InfoBar(
+            null,
+            "LCU 客户端未连接，本页所有开关与操作已停用，配置不可修改；启动并登录英雄联盟后自动恢复。") with
+        {
+            Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error,
+            IsOpen = true,
+            IsClosable = false,
+        })
         .Margin(new Thickness(0, 4, 0, 16));
 }
 

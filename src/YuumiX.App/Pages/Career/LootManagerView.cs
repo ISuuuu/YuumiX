@@ -136,11 +136,20 @@ internal static class LootManagerView
 
         string keysText = isLoaded && loot is not null ? $"x{loot.TotalKeys}" : "x—";
         Element leftHeader = HStack(12,
-            BodyStrong("📦 材料")
+            HStack(8,
+                Body(Icons.Package)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.SecondaryText)
+                    .VAlign(VerticalAlignment.Center),
+                BodyStrong("材料")
+                    .VAlign(VerticalAlignment.Center))
                 .VAlign(VerticalAlignment.Center),
-            Button(Caption("刷新列表"), onRefresh).Height(30).Padding(12, 0).AutomationName("刷新材料列表"),
+            Button(Caption("刷新列表"), onRefresh).MinHeight(32).Padding(12, 0).AutomationName("刷新材料列表"),
             Border(HStack(4,
-                    Caption("🔑"),
+                    Caption(Icons.Key)
+                        .FontFamily(Icons.FontFamily)
+                        .Foreground(CareerVisuals.GoldColor)
+                        .VAlign(VerticalAlignment.Center),
                     Caption(keysText).SemiBold().Foreground(CareerVisuals.GoldColor))
                 .VAlign(VerticalAlignment.Center))
                 .Padding(8, 3)
@@ -152,7 +161,7 @@ internal static class LootManagerView
 
         Element rightHeader = Button(Caption("全部开启"), onOpenAll)
             .Width(RightBtnWidth)
-            .Height(30)
+            .MinHeight(32)
             .Padding(16, 0)
             .IsEnabled(isLoaded && loot is not null)
             .HAlign(HorizontalAlignment.Right)
@@ -220,7 +229,9 @@ internal static class LootManagerView
         Element thumb = !string.IsNullOrWhiteSpace(item.TilePath)
             ? Component<LcuImage, LcuImageProps>(new LcuImageProps(item.TilePath, 50, 8))
             : Border(
-                Title(item.IsKeyFragment ? "🔑" : "📦")
+                Subtitle(item.IsKeyFragment ? Icons.Key : Icons.Package)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.SecondaryText)
                     .HAlign(HorizontalAlignment.Center)
                     .VAlign(VerticalAlignment.Center))
                 .Width(50)
@@ -274,7 +285,7 @@ internal static class LootManagerView
         return Border(
                 Button(cardContent, () => onOpenItem?.Invoke(item))
                     .HAlign(HorizontalAlignment.Stretch)
-                    .Background(Theme.CardBackground)
+                    .CardSurfaceButton()
                     .AutomationName($"{(item.IsKeyFragment ? "合成" : "开启")} {item.Name}"))
             .Padding(4)
             .CornerRadius(YuumiTheme.OverlayRadius)
@@ -313,9 +324,15 @@ internal static class LootManagerView
 
         // 头部：标题与精粹余额左右分离
         Element leftHeader = HStack(12,
-            BodyStrong("💎 碎片库存管理")
+            HStack(8,
+                Body(Icons.Library)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.SecondaryText)
+                    .VAlign(VerticalAlignment.Center),
+                BodyStrong("碎片库存管理")
+                    .VAlign(VerticalAlignment.Center))
                 .VAlign(VerticalAlignment.Center),
-            Button(Caption("刷新库存"), onRefresh).Height(30).Padding(12, 0).AutomationName("刷新碎片库存"))
+            Button(Caption("刷新库存"), onRefresh).MinHeight(32).Padding(12, 0).AutomationName("刷新碎片库存"))
             .VAlign(VerticalAlignment.Center);
 
         string blueText = isLoaded && loot is not null ? loot.BlueEssence.ToString(CultureInfo.InvariantCulture) : "—";
@@ -323,7 +340,7 @@ internal static class LootManagerView
 
         Element rightCurrency = HStack(12,
             Border(HStack(6,
-                    Caption("🔵"),
+                    EssenceDot(CareerVisuals.BlueEssenceColor),
                     Caption(blueText).SemiBold().Foreground(CareerVisuals.BlueEssenceColor))
                 .VAlign(VerticalAlignment.Center))
                 .Padding(8, 6)
@@ -331,7 +348,7 @@ internal static class LootManagerView
                 .Background(CareerVisuals.WithAlpha(CareerVisuals.BlueEssenceColor, 0x1A))
                 .WithBorder(CareerVisuals.WithAlpha(CareerVisuals.BlueEssenceColor, 0x33), 1),
             Border(HStack(6,
-                    Caption("🔶"),
+                    EssenceDot(CareerVisuals.OrangeEssenceColor),
                     Caption(orangeText).SemiBold().Foreground(CareerVisuals.OrangeEssenceColor))
                 .VAlign(VerticalAlignment.Center))
                 .Padding(8, 6)
@@ -374,24 +391,24 @@ internal static class LootManagerView
 
             Element disabledFooter = HStack(0,
                 HStack(12,
-                    Button(Caption("选择当前所有过滤项")).Height(30).Padding(12, 0).IsEnabled(false).AutomationName("选择当前所有过滤项"),
-                    Button(Caption("清空已选")).Height(30).Padding(12, 0).IsEnabled(false).AutomationName("清空已选"),
+                    Button(Caption("选择当前所有过滤项")).MinHeight(32).Padding(12, 0).IsEnabled(false).AutomationName("选择当前所有过滤项"),
+                    Button(Caption("清空已选")).MinHeight(32).Padding(12, 0).IsEnabled(false).AutomationName("清空已选"),
                     Caption("未选择任何碎片").Foreground(Theme.SecondaryText).VAlign(VerticalAlignment.Center))
                     .Width(500)
                     .VAlign(VerticalAlignment.Center),
                 HStack(8,
                     Button(Caption("分解"))
                         .Width(70)
-                        .Height(30)
+                        .MinHeight(32)
                         .IsEnabled(false)
                         .AutomationName("批量分解"),
                     Button(Caption("重铸 (3合1)"))
                         .Width(90)
-                        .Height(30)
+                        .MinHeight(32)
                         .IsEnabled(false)
                         .AutomationName("批量重随"),
                     Button(Caption("升级 / 解锁"))
-                        .Height(30)
+                        .MinHeight(32)
                         .Padding(12, 0)
                         .IsEnabled(false)
                         .AutomationName("批量升级解锁"))
@@ -467,7 +484,7 @@ internal static class LootManagerView
         }
 
         string selectionDesc = selectedCount > 0
-            ? $"已选 {selectedCount} 个 (预计可分解: {estBlue} 🔵, {estOrange} 🔶)"
+            ? $"已选 {selectedCount} 个 (预计可分解: 蓝色精粹 {estBlue}, 橙色精粹 {estOrange})"
             : "未选择任何碎片";
 
         Element countText = selectedCount > 0
@@ -481,24 +498,24 @@ internal static class LootManagerView
         // 底部工具栏
         Element footer = HStack(0,
             HStack(12,
-                Button(Caption("选择当前所有过滤项"), () => onSelectAllFiltered?.Invoke()).Height(30).Padding(12, 0).AutomationName("选择当前所有过滤项"),
-                Button(Caption("清空已选"), () => onClearSelection?.Invoke()).Height(30).Padding(12, 0).AutomationName("清空已选"),
+                Button(Caption("选择当前所有过滤项"), () => onSelectAllFiltered?.Invoke()).MinHeight(32).Padding(12, 0).AutomationName("选择当前所有过滤项"),
+                Button(Caption("清空已选"), () => onClearSelection?.Invoke()).MinHeight(32).Padding(12, 0).AutomationName("清空已选"),
                 countText)
                 .Width(500)
                 .VAlign(VerticalAlignment.Center),
             HStack(8,
                 Button(Caption("分解"), () => onDisenchant?.Invoke())
                     .Width(70)
-                    .Height(30)
+                    .MinHeight(32)
                     .IsEnabled(selectedCount > 0)
                     .AutomationName("批量分解"),
                 Button(Caption("重铸 (3合1)"), () => onReroll?.Invoke())
                     .Width(90)
-                    .Height(30)
+                    .MinHeight(32)
                     .IsEnabled(canReroll)
                     .AutomationName("批量重随"),
                 Button(Caption("升级 / 解锁"), () => onUpgrade?.Invoke())
-                    .Height(30)
+                    .MinHeight(32)
                     .Padding(12, 0)
                     .IsEnabled(selectedCount > 0)
                     .AutomationName("批量升级解锁"))
@@ -577,7 +594,9 @@ internal static class LootManagerView
         Element thumb = !string.IsNullOrWhiteSpace(item.TilePath)
             ? Component<LcuImage, LcuImageProps>(new LcuImageProps(item.TilePath, 44, 6))
             : Border(
-                Subtitle(item.IsChampion ? "🛡️" : "🎨")
+                Subtitle(item.IsChampion ? Icons.Shield : Icons.ColorPalette)
+                    .FontFamily(Icons.FontFamily)
+                    .Foreground(Theme.SecondaryText)
                     .HAlign(HorizontalAlignment.Center)
                     .VAlign(VerticalAlignment.Center))
                 .Width(44)
@@ -589,8 +608,6 @@ internal static class LootManagerView
         string valueColor = item.IsChampion
             ? CareerVisuals.BlueEssenceColor
             : CareerVisuals.OrangeEssenceColor;
-
-        string valueIcon = item.IsChampion ? "🔵" : "🔶";
 
         Element rightContent = VStack(4,
             HStack(0,
@@ -616,8 +633,8 @@ internal static class LootManagerView
                     .CornerRadius(YuumiTheme.ControlRadius)
                     .Width(50)
                     .VAlign(VerticalAlignment.Center),
-                HStack(3,
-                        Caption(valueIcon),
+                HStack(4,
+                        EssenceDot(valueColor),
                         Caption(item.DisenchantValue.ToString(CultureInfo.InvariantCulture))
                             .SemiBold()
                             .Foreground(valueColor))
@@ -626,7 +643,7 @@ internal static class LootManagerView
                     .VAlign(VerticalAlignment.Center)));
 
         Element checkBadge = isSelected
-            ? Border(Caption("✓").SemiBold().Foreground(CareerVisuals.WinText))
+            ? Border(Caption(Icons.CheckMark).FontFamily(Icons.FontFamily).Foreground(CareerVisuals.WinText))
                 .Padding(4, 1)
                 .CornerRadius(YuumiTheme.ControlRadius)
                 .Background(CareerVisuals.WithAlpha(CareerVisuals.WinText, 0x33))
@@ -647,7 +664,7 @@ internal static class LootManagerView
         Element cardBorder = Border(
             Button(cardContent, () => onToggleSelect?.Invoke(item.LootId))
                 .HAlign(HorizontalAlignment.Stretch)
-                .Background(Theme.CardBackground)
+                .CardSurfaceButton()
                 .AutomationName($"选择碎片 {item.ItemDesc}"))
             .Padding(4)
             .CornerRadius(YuumiTheme.OverlayRadius);
@@ -656,6 +673,14 @@ internal static class LootManagerView
         // 点一下整列卡片都跟着挪一下，看起来也在闪；选中与否另有右上角 ✓ 角标。
         return cardBorder.WithBorder(isSelected ? Theme.Accent : Theme.CardStroke, 1);
     }
+
+    private static Element EssenceDot(string color) =>
+        Border(Empty())
+            .Width(8)
+            .Height(8)
+            .CornerRadius(YuumiTheme.PillRadius)
+            .Background(color)
+            .VAlign(VerticalAlignment.Center);
 
     public static IReadOnlyList<LootInventoryItem> FilterInventory(
         IReadOnlyList<LootInventoryItem> items,

@@ -48,6 +48,8 @@ public sealed class NoticePopupView : Component<NoticePopupProps>
     public override Element Render()
     {
         var services = UseContext(AppHost.Context) ?? AppHost.Services;
+        var reducedMotion = UseReducedMotion();
+        var highContrast = UseHighContrast();
 
         var (attempt, setAttempt) = UseState(0);
         var (status, setStatus) = UseState(NoticeStatus.Loading, threadSafe: true);
@@ -144,9 +146,10 @@ public sealed class NoticePopupView : Component<NoticePopupProps>
                     ]))
             .Padding(new Thickness(12, 8, 8, 8))
             .Background(Theme.SubtleFill)
-            .WithBorder(Theme.DividerStroke, 1)
+            .BorderBrush(Theme.DividerStroke)
+            .BorderThickness(new Thickness(0, 0, 0, 1))
             // WinUI 的 Border 不像 CSS overflow:hidden 那样裁剪子内容，
-            // 标题栏需要自己收掉上侧两个圆角，避免方角顶出 14px 圆角卡片。
+            // 标题栏需要自己收掉上侧两个圆角，避免方角顶出圆角卡片。
             .CornerRadius(YuumiTheme.OverlayRadius, YuumiTheme.OverlayRadius, 0, 0);
 
         // ── 正文：加载中 / 失败 / 内容三态（旧版 notice-popup-body）──
@@ -159,7 +162,7 @@ public sealed class NoticePopupView : Component<NoticePopupProps>
                         .Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
                         .TextWrapping(),
                     Button("重试", () => setAttempt(attempt + 1))
-                        .CornerRadius(YuumiTheme.OverlayRadius)
+                        .CornerRadius(YuumiTheme.ControlRadius)
                         .Padding(new Thickness(16, 4, 16, 4)))
                 .HAlign(HorizontalAlignment.Center)
                 .Padding(new Thickness(16, 24, 16, 24)),
@@ -172,15 +175,30 @@ public sealed class NoticePopupView : Component<NoticePopupProps>
                 .Padding(new Thickness(16, 24, 16, 24)),
         };
 
-        // ── 卡片本体：360px 宽、圆角 14，吸右下角 20px（旧版 notice-popup）──
-        return VStack(0, header, body)
+        // ── 卡片本体：360px 宽，吸右下角 20px，原生浮层材质与阴影 ──
+        Element popup = Border(VStack(0, header, body))
             .Width(360)
             .CornerRadius(YuumiTheme.OverlayRadius)
-            .Background(Theme.SolidBackground)
-            .WithBorder(Theme.CardStroke, 1)
+            .Background(Theme.Ref("FlyoutPresenterBackground"))
+            .WithBorder(Theme.Ref("SurfaceStrokeColorFlyoutBrush"), 1)
+            .Translation(0, 0, 32)
+            .Set(b =>
+            {
+                b.BackgroundSizing = BackgroundSizing.InnerBorderEdge;
+                b.Shadow ??= new Microsoft.UI.Xaml.Media.ThemeShadow();
+            })
             .HAlign(HorizontalAlignment.Right)
             .VAlign(VerticalAlignment.Bottom)
             .Margin(new Thickness(0, 0, 20, 20));
+
+        return (reducedMotion || highContrast)
+            ? popup
+            : popup.Keyframes(
+                "NoticePopupFadeIn",
+                0,
+                kb => kb.At(0f, opacity: 0f)
+                        .At(1f, opacity: 1f)
+                        .Duration(120));
     }
 
     /// <summary>内容态正文：缓存提示条（可选）+ Markdown 滚动区（旧版 markdown-body）。</summary>

@@ -110,7 +110,7 @@ internal static class CareerProfileHeader
                 .Width(28)
                 .Height(28)
                 .Padding(0)
-                .CornerRadius(YuumiTheme.OverlayRadius)
+                .CornerRadius(YuumiTheme.ControlRadius)
                 .IsEnabled(summoner is not null)
                 .AutomationName("复制 Riot ID"),
             copied
@@ -162,22 +162,22 @@ internal static class CareerProfileHeader
         if (isViewingOther && onBackToSelf is not null)
         {
             actionButtons.Add(Button(Body(backToMeText), onBackToSelf)
-                .Height(32)
+                .MinHeight(32)
                 .Padding(16, 4)
-                .CornerRadius(YuumiTheme.OverlayRadius)
+                .CornerRadius(YuumiTheme.ControlRadius)
                 .AutomationName(backToMeText));
         }
 
         actionButtons.Add(Button(Body(refreshText), onRefresh)
             .AutomationName(refreshText)
-            .Height(32)
+            .MinHeight(32)
             .Padding(16, 4)
-            .CornerRadius(YuumiTheme.OverlayRadius));
+            .CornerRadius(YuumiTheme.ControlRadius));
         actionButtons.Add(Button(Body(historyBtnText), onHistory)
             .AutomationName(historyBtnText)
-            .Height(32)
+            .MinHeight(32)
             .Padding(16, 4)
-            .CornerRadius(YuumiTheme.OverlayRadius)
+            .CornerRadius(YuumiTheme.ControlRadius)
             .IsEnabled(summoner is not null));
 
         Element actions = VStack(8, actionButtons.ToArray())
@@ -269,14 +269,15 @@ internal static class CareerProfileHeader
             startX, startY, GaugeRadius, largeArc, endX, endY);
     }
 
-    private static Element GaugeArc(string data, Brush strokeColor) => new PathElement
-    {
-        PathDataString = data,
-        Stroke = strokeColor,
-        StrokeThickness = GaugeStroke,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round,
-    }
+    private static Element GaugeArc(string data, Brush strokeColor) =>
+        (Path2D() with
+        {
+            PathDataString = data,
+            Stroke = strokeColor,
+            StrokeThickness = GaugeStroke,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+        })
         .Width(GaugeCanvas)
         .Height(GaugeCanvas);
 }

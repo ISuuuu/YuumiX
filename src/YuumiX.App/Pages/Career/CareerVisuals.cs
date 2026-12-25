@@ -1,11 +1,11 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Composition;
 using YuumiX.App.Theming;
 using YuumiX.Core.Common;
 using YuumiX.Core.Features.Match.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Career;
 
@@ -216,7 +216,7 @@ internal static class CareerVisuals
         Card(
             HStack(12,
                 Body(message).Foreground(Theme.SecondaryText).VAlign(VerticalAlignment.Center),
-                Button(Caption("重试"), onRetry).Height(30).Padding(12, 0).AutomationName($"重试：{message}")),
+                Button(Caption("重试"), onRetry).MinHeight(32).Padding(12, 0).AutomationName($"重试：{message}")),
             padding: 16);
 
     /// <summary>未登录时的资料卡占位：说明原因而不是留白。</summary>
@@ -235,13 +235,12 @@ internal static class CareerVisuals
         Action<CareerTab> setTab)
     {
         bool isSelected = target == current;
-        var normalWeight = new Windows.UI.Text.FontWeight(400);
-        var text = (Body(label) with { Weight = normalWeight })
+        var text = Body(label)
             .Foreground(Theme.PrimaryText)
             .HAlign(HorizontalAlignment.Center)
             .VAlign(VerticalAlignment.Center);
 
-        Element button = Button(text, () =>
+        return Button(text, () =>
         {
             if (target == current)
             {
@@ -250,21 +249,11 @@ internal static class CareerVisuals
 
             setTab(target);
         })
-        .FontWeight(normalWeight)
-        // 旧版 `.career-tab-item`：padding 6×16 + 字号 0.88rem（14.08）→ 实际行高 33。
-        // 横向 16 走 Padding，纵向由 Height 固定（6 的上下内边距换成 33 的盒子，光标与命中区一致）。
-        .Height(33)
-        .Padding(16, 0)
-        .CornerRadius(YuumiTheme.OverlayRadius)
+        .MinHeight(32)
+        .Padding(16, 4)
+        .CornerRadius(YuumiTheme.ControlRadius)
+        .SelectableTabButton(isSelected)
         .AutomationName(label);
-
-        return isSelected
-            ? button
-                .Background(Theme.SubtleFill)
-                .WithBorder(Theme.CardStroke, 1)
-            : button
-                .Background(Theme.Ref("SubtleFillColorTransparentBrush"))
-                .BorderThickness(0);
     }
 
     /// <summary>页签栏：三个页签按钮 + 底部分隔线。</summary>

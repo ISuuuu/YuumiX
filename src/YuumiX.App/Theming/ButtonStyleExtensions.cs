@@ -53,23 +53,59 @@ public static class ButtonStyleExtensions
             .Set("ButtonForegroundPressed", Theme.Ref(isSelected ? "AccentButtonForegroundPressed" : "ButtonForegroundPressed")));
 
     /// <summary>
-    /// OP.GG 绿色主操作按钮（设为当前符文页、一键应用出装）：
-    /// 正常态与悬停/按下态均覆写资源，避免指针进入时模板回退为系统亮白底色造成白底白字不可读。
+    /// 卡片表面按钮：通过资源覆写完整定义 Normal / PointerOver / Pressed / Disabled 四态，
+    /// 避免在 Button 上直接设本地 Background 覆盖悬停与按下反馈。
     /// </summary>
-    public static ButtonElement OpggGreenButton(this ButtonElement button) =>
-        button
-            .CornerRadius(YuumiTheme.ControlRadius)
-            .Resources(static resources => resources
-                .Set("ButtonBackground", "#2fbc5d")
-                .Set("ButtonBackgroundPointerOver", "#25a44e")
-                .Set("ButtonBackgroundPressed", "#1e853f")
-                .Set("ButtonBackgroundDisabled", Theme.Ref("ButtonBackgroundDisabled"))
-                .Set("ButtonForeground", "#FFFFFF")
-                .Set("ButtonForegroundPointerOver", "#FFFFFF")
-                .Set("ButtonForegroundPressed", "#FFFFFF")
-                .Set("ButtonForegroundDisabled", Theme.Ref("ButtonForegroundDisabled"))
-                .Set("ButtonBorderBrush", "Transparent")
-                .Set("ButtonBorderBrushPointerOver", "Transparent")
-                .Set("ButtonBorderBrushPressed", "Transparent")
-                .Set("ButtonBorderBrushDisabled", "Transparent"));
+    public static ButtonElement CardSurfaceButton(this ButtonElement button) =>
+        button.Resources(static resources => resources
+            .Set("ButtonBackground", Theme.CardBackground)
+            .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+            .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+            .Set("ButtonBackgroundDisabled", Theme.Ref("ButtonBackgroundDisabled"))
+            .Set("ButtonBorderBrush", Theme.CardStroke)
+            .Set("ButtonBorderBrushPointerOver", Theme.ControlStroke)
+            .Set("ButtonBorderBrushPressed", Theme.ControlStroke)
+            .Set("ButtonBorderBrushDisabled", Theme.Ref("ButtonBorderBrushDisabled")));
+
+    /// <summary>
+    /// 可选中页签按钮：覆盖四态背景与边框资源，保证选中/未选中态悬停与禁用反馈均走原生主题令牌。
+    /// </summary>
+    public static ButtonElement SelectableTabButton(this ButtonElement button, bool isSelected, bool showBorderWhenSelected = true) =>
+        button.Resources(resources => resources
+            .Set("ButtonBackground", isSelected ? Theme.SubtleFill : Theme.Ref("SubtleFillColorTransparentBrush"))
+            .Set("ButtonBackgroundPointerOver", Theme.SubtleFill)
+            .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+            .Set("ButtonBackgroundDisabled", Theme.Ref("SubtleFillColorTransparentBrush"))
+            .Set("ButtonBorderBrush", isSelected && showBorderWhenSelected ? Theme.CardStroke : Theme.Ref("SubtleFillColorTransparentBrush"))
+            .Set("ButtonBorderBrushPointerOver", isSelected && showBorderWhenSelected ? Theme.ControlStroke : Theme.Ref("SubtleFillColorTransparentBrush"))
+            .Set("ButtonBorderBrushPressed", isSelected && showBorderWhenSelected ? Theme.ControlStroke : Theme.Ref("SubtleFillColorTransparentBrush"))
+            .Set("ButtonBorderBrushDisabled", Theme.Ref("SubtleFillColorTransparentBrush")));
+
+    /// <summary>
+    /// 可选中卡片/筛选块按钮：支持选中强调色描边与未选中底色风格切换。
+    /// </summary>
+    public static ButtonElement SelectableCardButton(this ButtonElement button, bool isSelected, bool accentBorder = true, bool subtleWhenUnselected = true) =>
+        button.Resources(resources => resources
+            .Set("ButtonBackground", isSelected ? Theme.CardBackground : (subtleWhenUnselected ? Theme.SubtleFill : Theme.Ref("SubtleFillColorTransparentBrush")))
+            .Set("ButtonBackgroundPointerOver", isSelected ? Theme.CardBackground : Theme.SubtleFill)
+            .Set("ButtonBackgroundPressed", Theme.Ref("SubtleFillColorTertiaryBrush"))
+            .Set("ButtonBackgroundDisabled", Theme.Ref("ButtonBackgroundDisabled"))
+            .Set("ButtonBorderBrush", isSelected ? (accentBorder ? Theme.Accent : Theme.CardStroke) : (subtleWhenUnselected ? Theme.CardStroke : Theme.Ref("SubtleFillColorTransparentBrush")))
+            .Set("ButtonBorderBrushPointerOver", isSelected ? (accentBorder ? Theme.Accent : Theme.ControlStroke) : Theme.ControlStroke)
+            .Set("ButtonBorderBrushPressed", isSelected ? (accentBorder ? Theme.Accent : Theme.ControlStroke) : Theme.ControlStroke)
+            .Set("ButtonBorderBrushDisabled", Theme.Ref("ButtonBorderBrushDisabled")));
+
+    /// <summary>
+    /// 着色语义表面按钮（如红蓝阵营胶囊按钮）：将业务底色/描边与悬停/按下态统一收进 Resources。
+    /// </summary>
+    public static ButtonElement TintedSurfaceButton(this ButtonElement button, string background, string border, string hoverBackground, string pressedBackground) =>
+        button.Resources(resources => resources
+            .Set("ButtonBackground", background)
+            .Set("ButtonBackgroundPointerOver", hoverBackground)
+            .Set("ButtonBackgroundPressed", pressedBackground)
+            .Set("ButtonBackgroundDisabled", Theme.Ref("ButtonBackgroundDisabled"))
+            .Set("ButtonBorderBrush", border)
+            .Set("ButtonBorderBrushPointerOver", border)
+            .Set("ButtonBorderBrushPressed", border)
+            .Set("ButtonBorderBrushDisabled", Theme.Ref("ButtonBorderBrushDisabled")));
 }
