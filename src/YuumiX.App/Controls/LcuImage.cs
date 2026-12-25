@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using YuumiX.App.Composition;
 using YuumiX.App.Theming;
@@ -114,10 +115,18 @@ public sealed class LcuImage : Component<LcuImageProps>
 
         if (uri is null)
         {
-            Element placeholder = Border(TextBlock(failed ? Icons.Error : string.Empty)
+            string placeholderGlyph = failed ? Icons.Error : string.Empty;
+            TextBlockElement glyphElement = Props.Size switch
+            {
+                < 32 => Caption(placeholderGlyph),
+                <= 48 => Body(placeholderGlyph),
+                _ => Subtitle(placeholderGlyph),
+            };
+            Element placeholder = Border(glyphElement
                     .FontFamily(Icons.FontFamily)
-                    .FontSize(Props.Size * 0.4)
-                    .Foreground(Theme.SecondaryText))
+                    .Foreground(Theme.SecondaryText)
+                    .HAlign(HorizontalAlignment.Center)
+                    .VAlign(VerticalAlignment.Center))
                 .Width(Props.Size)
                 .Height(Props.Size)
                 .CornerRadius(Props.CornerRadius)

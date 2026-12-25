@@ -388,7 +388,7 @@ public sealed class OpggPage : Component<OpggPageProps>
                             .Height(24)
                             .VAlign(VerticalAlignment.Center),
 
-                        BodyStrong("OP.GG")
+                        Subtitle("OP.GG")
                             .HeadingLevel(AutomationHeadingLevel.Level1)
                             .Foreground(OpggVisuals.OpggBrandColor)
                             .VAlign(VerticalAlignment.Center),
@@ -497,6 +497,7 @@ public sealed class OpggPage : Component<OpggPageProps>
             return VStack(12,
                 TitleLarge(Icons.Error)
                     .FontFamily(Icons.FontFamily)
+                    .AccessibilityHidden()
                     .Foreground(Theme.Ref("SystemFillColorCriticalBrush"))
                     .HAlign(HorizontalAlignment.Center),
                 Body(errorMessage)

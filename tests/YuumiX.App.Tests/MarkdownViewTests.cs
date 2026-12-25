@@ -5,6 +5,7 @@ using Microsoft.UI.Reactor.Core;
 using Xunit;
 using YuumiX.App.Controls;
 using YuumiX.App.Pages.Notice;
+using YuumiX.App.Theming;
 
 namespace YuumiX.App.Tests;
 
@@ -100,7 +101,7 @@ return x;
         Assert.Contains(inlines, i => i is RichTextRun r && r.Text == "bold" && r.IsBold);
         Assert.Contains(inlines, i => i is RichTextRun r && r.Text == "italic" && r.IsItalic);
         Assert.Contains(inlines, i => i is RichTextRun r && r.Text == "del" && r.IsStrikethrough);
-        Assert.Contains(inlines, i => i is RichTextRun r && r.Text == "code" && r.IsBold);
+        Assert.Contains(inlines, i => i is RichTextRun r && r.Text == "code" && r.FontFamily == Icons.MonoFontFamily && !r.IsBold);
         Assert.Contains(inlines, i => i is RichTextHyperlink h && h.Text == "link" && h.NavigateUri == new Uri("https://github.com"));
         Assert.Contains(inlines, i => i is RichTextHyperlink h && h.NavigateUri == new Uri("https://bing.com"));
     }

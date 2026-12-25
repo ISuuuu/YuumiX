@@ -122,7 +122,7 @@ internal static class CareerProfileHeader
         var nameRowItems = new List<Element>
         {
             Title(mainName)
-                .HeadingLevel(AutomationHeadingLevel.Level2)
+                .HeadingLevel(AutomationHeadingLevel.Level1)
                 .VAlign(VerticalAlignment.Center),
         };
 

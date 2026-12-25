@@ -133,6 +133,7 @@ public sealed class NoticePage : Component
             12,
             Subtitle(Icons.Error)
                 .FontFamily(Icons.FontFamily)
+                .AccessibilityHidden()
                 .Foreground(Theme.Ref("SystemFillColorCriticalBrush"))
                 .HAlign(HorizontalAlignment.Center),
             BodyStrong("公告获取失败")

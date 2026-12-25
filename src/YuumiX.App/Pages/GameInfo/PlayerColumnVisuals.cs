@@ -69,8 +69,8 @@ internal static class PlayerColumnVisuals
 
         var layers = new List<Element> { avatarCore };
 
-        // 右上角角标（旧版 12×12 圆形）：★ 走 Fluent 星形字形（墨迹点状收尖，12px 圆内有余量）；
-        // 「练」是 12px 汉字，塞 12×12 圆会贴边裁切（AGENTS §1），故方形放宽到 14×14 保 1px 余量。
+        // 右上角角标（旧版 12×12 圆形）：★ 走矢量五角星；
+        // 「练」是 12px 汉字，微软雅黑实际行高约 16px，最小 18×18 并留 2px 左右内边距，防止贴边及系统文本缩放裁切（AGENTS §1）。
         if (masteryDetail?.IsPracticing == true)
         {
             layers.Add(
@@ -78,8 +78,9 @@ internal static class PlayerColumnVisuals
                         .Foreground(Theme.Ref("TextOnAccentFillColorPrimaryBrush"))
                         .HAlign(HorizontalAlignment.Center)
                         .VAlign(VerticalAlignment.Center))
-                    .Width(14)
-                    .Height(14)
+                    .MinWidth(18)
+                    .MinHeight(18)
+                    .Padding(2, 0)
                     .CornerRadius(YuumiTheme.ControlRadius)
                     .Background(AssetColors.LoseDark)
                     .HAlign(HorizontalAlignment.Right)
@@ -237,23 +238,26 @@ internal static class PlayerColumnVisuals
         ChampionMasteryDetail? masteryDetail,
         bool withMastery)
     {
-        var items = new List<Element>();
-
-        if (withMastery && masteryDetail is { Level: > 0 })
-        {
-            items.Add(BuildMasteryChip(masteryDetail).Margin(0, 0, 4, 0));
-        }
+        bool hasMasteryChip = withMastery && masteryDetail is { Level: > 0 };
 
         var activeRank = d?.PrimaryRank;
         Element rankContent;
         if (activeRank?.HasRank == true)
         {
-            rankContent = HStack(2,
-                    CareerVisuals.RankedMedal(activeRank.Tier, 13).VAlign(VerticalAlignment.Center),
-                    Caption(ShortRank(activeRank.Tier, activeRank.Division))
-                        .Foreground(Theme.PrimaryText)
-                        .TextTrimming(TextTrimming.CharacterEllipsis)
-                        .VAlign(VerticalAlignment.Center))
+            rankContent = (Grid(
+                    [GridSize.Auto, GridSize.Star()],
+                    [GridSize.Auto],
+                    [
+                        CareerVisuals.RankedMedal(activeRank.Tier, 13)
+                            .VAlign(VerticalAlignment.Center)
+                            .Grid(row: 0, column: 0),
+                        Caption(ShortRank(activeRank.Tier, activeRank.Division))
+                            .Foreground(Theme.PrimaryText)
+                            .TextTrimming(TextTrimming.CharacterEllipsis)
+                            .VAlign(VerticalAlignment.Center)
+                            .Grid(row: 0, column: 1),
+                    ]) with
+            { ColumnSpacing = 2 })
                 .WithToolTip(TextBlock(BuildRankDetailedTooltip(d, masteryDetail)));
         }
         else
@@ -264,8 +268,21 @@ internal static class PlayerColumnVisuals
                 .VAlign(VerticalAlignment.Center);
         }
 
-        items.Add(BuildRankSlot(rankContent));
-        return HStack(0, items.ToArray());
+        if (hasMasteryChip)
+        {
+            return Grid(
+                [GridSize.Auto, GridSize.Star()],
+                [GridSize.Auto],
+                [
+                    BuildMasteryChip(masteryDetail!).Margin(0, 0, 4, 0).Grid(row: 0, column: 0),
+                    BuildRankSlot(rankContent).Grid(row: 0, column: 1),
+                ]);
+        }
+
+        return Grid(
+            [GridSize.Star()],
+            [GridSize.Auto],
+            [BuildRankSlot(rankContent).Grid(row: 0, column: 0)]);
     }
 
     /// <summary>

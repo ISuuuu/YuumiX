@@ -2,10 +2,9 @@ using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Composition;
-
 using YuumiX.App.Theming;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages;
 
@@ -42,7 +41,7 @@ public sealed class PlaceholderPage : Component<PlaceholderProps>
         var featureList = Props.PendingFeatures
             .Select(feature => (Element)HStack(8,
                 Caption(Icons.CheckMark).FontFamily(Icons.FontFamily).Foreground(Theme.SecondaryText),
-                TextBlock(feature).Foreground(Theme.SecondaryText).TextWrapping()))
+                Body(feature).Foreground(Theme.SecondaryText).TextWrapping()))
             .ToArray();
 
         var blocks = new List<Element>();

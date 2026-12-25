@@ -542,6 +542,7 @@ internal static class SearchChrome
         Element iconCircle = Border(
             Title(Icons.Search)
                 .SafeFontFamily(Icons.FontFamily)
+                .AccessibilityHidden()
                 .Foreground(Theme.Accent)
                 .HAlign(HorizontalAlignment.Center)
                 .VAlign(VerticalAlignment.Center)

@@ -144,7 +144,7 @@ internal static class LootManagerView
                 BodyStrong("材料")
                     .VAlign(VerticalAlignment.Center))
                 .VAlign(VerticalAlignment.Center),
-            Button(Caption("刷新列表"), onRefresh).MinHeight(32).Padding(12, 0).AutomationName("刷新材料列表"),
+            Button(Body("刷新列表"), onRefresh).MinHeight(32).Padding(12, 0).AutomationName("刷新材料列表"),
             Border(HStack(4,
                     Caption(Icons.Key)
                         .FontFamily(Icons.FontFamily)
@@ -159,7 +159,7 @@ internal static class LootManagerView
                 .VAlign(VerticalAlignment.Center))
             .VAlign(VerticalAlignment.Center);
 
-        Element rightHeader = Button(Caption("全部开启"), onOpenAll)
+        Element rightHeader = Button(Body("全部开启"), onOpenAll)
             .Width(RightBtnWidth)
             .MinHeight(32)
             .Padding(16, 0)
@@ -332,7 +332,7 @@ internal static class LootManagerView
                 BodyStrong("碎片库存管理")
                     .VAlign(VerticalAlignment.Center))
                 .VAlign(VerticalAlignment.Center),
-            Button(Caption("刷新库存"), onRefresh).MinHeight(32).Padding(12, 0).AutomationName("刷新碎片库存"))
+            Button(Body("刷新库存"), onRefresh).MinHeight(32).Padding(12, 0).AutomationName("刷新碎片库存"))
             .VAlign(VerticalAlignment.Center);
 
         string blueText = isLoaded && loot is not null ? loot.BlueEssence.ToString(CultureInfo.InvariantCulture) : "—";
@@ -391,23 +391,25 @@ internal static class LootManagerView
 
             Element disabledFooter = HStack(0,
                 HStack(12,
-                    Button(Caption("选择当前所有过滤项")).MinHeight(32).Padding(12, 0).IsEnabled(false).AutomationName("选择当前所有过滤项"),
-                    Button(Caption("清空已选")).MinHeight(32).Padding(12, 0).IsEnabled(false).AutomationName("清空已选"),
+                    Button(Body("选择当前所有过滤项")).MinHeight(32).Padding(12, 0).IsEnabled(false).AutomationName("选择当前所有过滤项"),
+                    Button(Body("清空已选")).MinHeight(32).Padding(12, 0).IsEnabled(false).AutomationName("清空已选"),
                     Caption("未选择任何碎片").Foreground(Theme.SecondaryText).VAlign(VerticalAlignment.Center))
                     .Width(500)
                     .VAlign(VerticalAlignment.Center),
                 HStack(8,
-                    Button(Caption("分解"))
-                        .Width(70)
+                    Button(Body("分解"))
+                        .MinWidth(70)
                         .MinHeight(32)
+                        .Padding(12, 0)
                         .IsEnabled(false)
                         .AutomationName("批量分解"),
-                    Button(Caption("重铸 (3合1)"))
-                        .Width(90)
+                    Button(Body("重铸 (3合1)"))
+                        .MinWidth(104)
                         .MinHeight(32)
+                        .Padding(12, 0)
                         .IsEnabled(false)
                         .AutomationName("批量重随"),
-                    Button(Caption("升级 / 解锁"))
+                    Button(Body("升级 / 解锁"))
                         .MinHeight(32)
                         .Padding(12, 0)
                         .IsEnabled(false)
@@ -498,23 +500,25 @@ internal static class LootManagerView
         // 底部工具栏
         Element footer = HStack(0,
             HStack(12,
-                Button(Caption("选择当前所有过滤项"), () => onSelectAllFiltered?.Invoke()).MinHeight(32).Padding(12, 0).AutomationName("选择当前所有过滤项"),
-                Button(Caption("清空已选"), () => onClearSelection?.Invoke()).MinHeight(32).Padding(12, 0).AutomationName("清空已选"),
+                Button(Body("选择当前所有过滤项"), () => onSelectAllFiltered?.Invoke()).MinHeight(32).Padding(12, 0).AutomationName("选择当前所有过滤项"),
+                Button(Body("清空已选"), () => onClearSelection?.Invoke()).MinHeight(32).Padding(12, 0).AutomationName("清空已选"),
                 countText)
                 .Width(500)
                 .VAlign(VerticalAlignment.Center),
             HStack(8,
-                Button(Caption("分解"), () => onDisenchant?.Invoke())
-                    .Width(70)
+                Button(Body("分解"), () => onDisenchant?.Invoke())
+                    .MinWidth(70)
                     .MinHeight(32)
+                    .Padding(12, 0)
                     .IsEnabled(selectedCount > 0)
                     .AutomationName("批量分解"),
-                Button(Caption("重铸 (3合1)"), () => onReroll?.Invoke())
-                    .Width(90)
+                Button(Body("重铸 (3合1)"), () => onReroll?.Invoke())
+                    .MinWidth(104)
                     .MinHeight(32)
+                    .Padding(12, 0)
                     .IsEnabled(canReroll)
                     .AutomationName("批量重随"),
-                Button(Caption("升级 / 解锁"), () => onUpgrade?.Invoke())
+                Button(Body("升级 / 解锁"), () => onUpgrade?.Invoke())
                     .MinHeight(32)
                     .Padding(12, 0)
                     .IsEnabled(selectedCount > 0)

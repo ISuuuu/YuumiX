@@ -6,8 +6,8 @@ using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Theming;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Controls;
 
@@ -141,9 +141,12 @@ public static class MarkdownView
                 var level = headingMatch.Groups[1].Value.Length;
                 var text = headingMatch.Groups[2].Value.Trim();
 
-                Element titleElement = level == 1
-                    ? Subtitle(text).TextWrapping()
-                    : BodyStrong(text).TextWrapping();
+                Element titleElement = level switch
+                {
+                    1 => Subtitle(text).TextWrapping(),
+                    2 => ApplySemiBold(BodyLarge(text)).TextWrapping(),
+                    _ => BodyStrong(text).TextWrapping(),
+                };
 
                 blocks.Add(titleElement);
                 i++;
@@ -343,7 +346,10 @@ public static class MarkdownView
             }
             else if (match.Groups["code"].Success)
             {
-                result.Add(new RichTextRun(match.Groups["code"].Value) { IsBold = true });
+                result.Add(new RichTextRun(match.Groups["code"].Value)
+                {
+                    FontFamily = Icons.MonoFontFamily,
+                });
             }
             else if (match.Groups["linkText"].Success && match.Groups["linkUrl"].Success)
             {
@@ -391,6 +397,19 @@ public static class MarkdownView
         catch (System.Runtime.InteropServices.COMException)
         {
             // 单元测试/无 XAML 宿主环境兜底，避免非 UI 宿主崩溃
+            return element;
+        }
+    }
+
+    private static TextBlockElement ApplySemiBold(TextBlockElement element)
+    {
+        try
+        {
+            return element.SemiBold();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // 单元测试/无 XAML 宿主环境兜底：FontWeights.SemiBold 需 WinRT 激活工厂，无宿主会抛 COMException
             return element;
         }
     }

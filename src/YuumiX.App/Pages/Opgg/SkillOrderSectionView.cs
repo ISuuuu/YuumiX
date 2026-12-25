@@ -1,9 +1,9 @@
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using static Microsoft.UI.Reactor.Factories;
 using YuumiX.App.Theming;
 using YuumiX.Core.Features.Opgg.Models;
+using static Microsoft.UI.Reactor.Factories;
 
 namespace YuumiX.App.Pages.Opgg;
 
@@ -103,8 +103,8 @@ public sealed class SkillOrderSectionView : Component<SkillOrderSectionProps>
                     .HAlign(HorizontalAlignment.Center)
                     .VAlign(VerticalAlignment.Center)
             )
-            .Width(18)
-            .Height(18)
+            .MinWidth(18)
+            .MinHeight(18)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Background(bgCol)
             .WithToolTip(Caption($"Lv.{idx + 1}: {key}"));

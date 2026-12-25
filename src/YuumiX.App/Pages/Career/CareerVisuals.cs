@@ -216,7 +216,7 @@ internal static class CareerVisuals
         Card(
             HStack(12,
                 Body(message).Foreground(Theme.SecondaryText).VAlign(VerticalAlignment.Center),
-                Button(Caption("重试"), onRetry).MinHeight(32).Padding(12, 0).AutomationName($"重试：{message}")),
+                Button(Body("重试"), onRetry).MinHeight(32).Padding(12, 0).AutomationName($"重试：{message}")),
             padding: 16);
 
     /// <summary>未登录时的资料卡占位：说明原因而不是留白。</summary>

@@ -263,7 +263,8 @@ public sealed class GameInfoPage : Component
         var myChampId = !string.IsNullOrEmpty(state.CurrentSummonerPuuid)
             ? state.MyTeam.FirstOrDefault(p => string.Equals(p.Puuid, state.CurrentSummonerPuuid, StringComparison.OrdinalIgnoreCase))?.ChampionId
             : null;
-        return Button(Caption("海克斯出装"), () => AramDataWindowHost.ShowOrActivate(myChampId is > 0 ? myChampId : null))
+        return Button(Body("海克斯出装"), () => AramDataWindowHost.ShowOrActivate(myChampId is > 0 ? myChampId : null))
+            .MinHeight(32)
             .AutomationName("海克斯出装")
             .CornerRadius(YuumiTheme.ControlRadius);
     }
@@ -273,7 +274,8 @@ public sealed class GameInfoPage : Component
         var i18n = AppHost.Services?.I18n;
         var isEn = i18n?.CurrentLanguage == YuumiX.Core.Localization.SupportedLanguages.EnUs;
         var text = isEn ? "Demo" : (i18n?.T("gameInfo.previewDemo", "预览演示对局") ?? "预览演示对局");
-        return Button(Caption(text), onDemoClick)
+        return Button(Body(text), onDemoClick)
+            .MinHeight(32)
             .AutomationName(text)
             .CornerRadius(YuumiTheme.ControlRadius)
             .Margin(0, 12, 0, 0)
